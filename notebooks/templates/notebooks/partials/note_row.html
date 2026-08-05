@@ -1,0 +1,7 @@
+<a id="note-row-{{ note.id }}" {% if oob %}hx-swap-oob="true"{% endif %} href="{% url 'notebooks:note_detail' note.notebook_id note.id %}"
+   hx-get="{% url 'notebooks:note_detail' note.notebook_id note.id %}" hx-target="#editor-pane" hx-push-url="true"
+   {% if active_note.id == note.id %}aria-current="page"{% endif %}
+   class="block rounded-xl px-3 py-2.5 transition-shadow {% if active_note.id == note.id %}shadow-pressed{% else %}hover:shadow-convex active:shadow-pressed{% endif %}">
+  <p class="text-scale-0 truncate">{{ note.title }}</p>
+  <p class="text-scale-neg-2 text-grey-4 mt-0.5">{{ note.updated_at|timesince }} ago</p>
+</a>

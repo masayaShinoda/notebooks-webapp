@@ -1,0 +1,57 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#f8f9fa">
+  <title>{% block title %}Notebooks{% endblock %}</title>
+  <script>
+    (function () {
+      var stored = localStorage.getItem('theme');
+      var dark = stored ? stored === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.classList.toggle('dark', dark);
+      document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#212429' : '#f8f9fa');
+    })();
+  </script>
+  <link rel="icon" type="image/svg+xml" href="{% static 'img/logo.svg' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <script src="{% static 'js/htmx.min.js' %}"></script>
+  <script src="{% static 'js/alpine.min.js' %}" defer></script>
+</head>
+<body class="h-dvh flex flex-col overflow-hidden bg-grey-1 text-grey-6 font-primary" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  {% if user.is_authenticated %}
+  <header class="shrink-0 flex items-center justify-between px-horizontal py-4 border-b border-grey-2 dark:border-grey-2">
+    <a href="{% url 'notebooks:workspace' %}" hx-get="{% url 'notebooks:workspace' %}" hx-target="#notes-pane" hx-push-url="true"
+       class="flex items-center gap-2 font-semibold text-primary dark:text-secondary-shade-b">
+      <svg width="24" height="24" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg" class="shrink-0" aria-hidden="true">
+        <path d="M40 48C40 48 56 48 56 48C56 39.2 48.8 32 40 32C40 32 24 32 24 32C24 40.8 31.2 48 40 48C40 48 40 48 40 48ZM77.3 0L64 0L64 64L16 64L16 16C16 16 29.3 16 29.3 16C29.3 7.2 22.1 0 13.3 0C13.3 0 0 0 0 0C0 0 0 72 0 72C0 76.4 3.6 80 8 80C8 80 72 80 72 80C76.4 80 80 76.4 80 72C80 72 80 16 80 16C80 16 93.3 16 93.3 16C93.3 7.2 86.2 0 77.3 0C77.3 0 77.3 0 77.3 0Z" fill="currentColor" transform="translate(24 24)" />
+      </svg>
+      Notebooks
+    </a>
+    <div class="flex items-center gap-4" x-data="{
+      dark: document.documentElement.classList.contains('dark'),
+      toggle() {
+        this.dark = !this.dark;
+        document.documentElement.classList.toggle('dark', this.dark);
+        localStorage.setItem('theme', this.dark ? 'dark' : 'light');
+        document.querySelector('meta[name=&quot;theme-color&quot;]').setAttribute('content', this.dark ? '#212429' : '#f8f9fa');
+      }
+    }">
+      <button type="button" @click="toggle()" :class="dark ? 'shadow-pressed-secondary' : 'shadow-flat'"
+              class="w-11 h-11 rounded-full grid place-items-center text-grey-5 dark:text-grey-5 hover:shadow-convex active:shadow-pressed transition-shadow" aria-label="Toggle dark mode">
+        <span x-show="!dark" x-transition.opacity.duration.150ms>🌙</span>
+        <span x-show="dark" x-cloak x-transition.opacity.duration.150ms>☀️</span>
+      </button>
+      <form method="post" action="{% url 'accounts:logout' %}">
+        {% csrf_token %}
+        <button type="submit" class="-my-2 py-2 text-sm text-grey-5 hover:text-primary active:text-primary-shade-a dark:hover:text-secondary-shade-b dark:active:text-secondary-shade-b transition-colors">Sign out</button>
+      </form>
+    </div>
+  </header>
+  {% endif %}
+  <main class="{% block main_class %}flex-1 min-h-0 overflow-y-auto px-horizontal py-6{% endblock %}">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

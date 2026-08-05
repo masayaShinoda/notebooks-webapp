@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% block title %}{% if active_note %}{{ active_note.title }} · {% endif %}Notebooks{% endblock %}
+
+{% block main_class %}flex-1 min-h-0{% endblock %}
+
+{% block content %}
+<div
+  x-data="{ mobilePane: '{% if active_note %}editor{% elif active_notebook %}notes{% else %}notebooks{% endif %}' }"
+  x-on:htmx:after-swap.window="
+    if ($event.detail.target && $event.detail.target.id === 'notes-pane') mobilePane = 'notes';
+    if ($event.detail.target && $event.detail.target.id === 'editor-pane') mobilePane = 'editor';
+  "
+  class="h-full flex flex-col"
+>
+  <div class="flex-1 min-h-0 px-horizontal py-4 md:py-6 overflow-hidden">
+    <div class="h-full max-w-[96rem] mx-auto grid grid-cols-1 xl:grid-cols-[16rem_20rem_1fr] gap-4 md:gap-6">
+      <aside id="notebook-rail" :class="mobilePane === 'notebooks' ? 'block' : 'hidden xl:block'"
+             class="min-h-0 overflow-y-auto overscroll-contain rounded-2xl bg-grey-1 dark:bg-grey-1 shadow-flat p-5">
+        {% include "notebooks/partials/notebook_rail.html" %}
+      </aside>
+      <section id="notes-pane" :class="mobilePane === 'notes' ? 'block' : 'hidden xl:block'"
+               class="min-h-0 overflow-y-auto overscroll-contain rounded-2xl bg-grey-1 dark:bg-grey-1 shadow-flat p-5">
+        {% if notebook_form %}
+          {% include "notebooks/partials/notebook_form.html" %}
+        {% elif active_notebook %}
+          {% include "notebooks/partials/notes_list.html" %}
+        {% else %}
+          {% include "notebooks/partials/notes_empty.html" %}
+        {% endif %}
+      </section>
+      <section id="editor-pane" :class="mobilePane === 'editor' ? 'block' : 'hidden xl:block'"
+               class="min-h-0 overflow-y-auto overscroll-contain rounded-2xl bg-grey-1 dark:bg-grey-1 shadow-flat p-6">
+        {% if active_note %}
+          {% include "notebooks/partials/note_editor.html" %}
+        {% else %}
+          {% include "notebooks/partials/editor_empty.html" %}
+        {% endif %}
+      </section>
+    </div>
+  </div>
+  <nav class="xl:hidden shrink-0 flex border-t border-grey-2 dark:border-grey-2 pb-[env(safe-area-inset-bottom,0px)]">
+    <button type="button" @click="mobilePane = 'notebooks'" :class="mobilePane === 'notebooks' ? 'text-secondary' : 'text-grey-4'" class="flex-1 py-3 text-scale-neg-1 font-medium hover:text-secondary active:text-primary dark:active:text-secondary-shade-b transition-colors">Notebooks</button>
+    <button type="button" @click="mobilePane = 'notes'" :class="mobilePane === 'notes' ? 'text-secondary' : 'text-grey-4'" class="flex-1 py-3 text-scale-neg-1 font-medium hover:text-secondary active:text-primary dark:active:text-secondary-shade-b transition-colors">Notes</button>
+    <button type="button" @click="mobilePane = 'editor'" :class="mobilePane === 'editor' ? 'text-secondary' : 'text-grey-4'" class="flex-1 py-3 text-scale-neg-1 font-medium hover:text-secondary active:text-primary dark:active:text-secondary-shade-b transition-colors">Editor</button>
+  </nav>
+</div>
+{% endblock %}

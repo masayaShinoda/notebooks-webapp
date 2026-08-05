@@ -1,0 +1,19 @@
+<div class="flex items-center justify-between mb-4">
+  <h2 class="text-scale-neg-1 font-semibold uppercase tracking-wide text-grey-4">Notebooks</h2>
+  <a href="{% url 'notebooks:notebook_create' %}"
+     hx-get="{% url 'notebooks:notebook_create' %}" hx-target="#notes-pane"
+     class="w-8 h-8 grid place-items-center rounded-full text-secondary shadow-flat hover:shadow-convex active:shadow-pressed transition-shadow" title="New notebook">+</a>
+</div>
+<nav class="space-y-1.5">
+  {% for notebook in notebooks %}
+  <a href="{% url 'notebooks:notebook_detail' notebook.id %}"
+     hx-get="{% url 'notebooks:notebook_detail' notebook.id %}" hx-target="#notes-pane" hx-push-url="true"
+     {% if active_notebook.id == notebook.id %}aria-current="page"{% endif %}
+     class="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-scale-0 transition-shadow {% if active_notebook.id == notebook.id %}shadow-pressed{% else %}hover:shadow-convex active:shadow-pressed{% endif %}">
+    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: var(--notebook-color-{{ notebook.color }})"></span>
+    <span class="truncate">{{ notebook.title }}</span>
+  </a>
+  {% empty %}
+  <p class="text-scale-neg-1 text-grey-4">No notebooks yet.</p>
+  {% endfor %}
+</nav>

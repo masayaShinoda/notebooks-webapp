@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+db.sqlite3
+static/css/app.css
+staticfiles/
+*.sqlite3
+.DS_Store
+
+# Vendored standalone Tailwind CLI binary (~100MB, platform-specific) --
+# download fresh instead of committing: https://github.com/tailwindlabs/tailwindcss/releases/latest
+/tailwindcss
