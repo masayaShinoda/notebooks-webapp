@@ -2,8 +2,39 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Self-hosted Open Sans (SIL OFL 1.1) -- the --type-font-primary stack names
+   'Open Sans' first but nothing shipped the face, so it silently fell back to
+   the system sans. These are the Google Fonts v44 *variable* files (weight axis
+   300-800), one per subset -- a single file covers regular/semibold/bold. */
+@font-face {
+    font-family: 'Open Sans';
+    font-style: normal;
+    font-weight: 300 800;
+    font-display: swap;
+    src: url('../fonts/OpenSans-latin.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+        U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+        U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+    font-family: 'Open Sans';
+    font-style: normal;
+    font-weight: 300 800;
+    font-display: swap;
+    src: url('../fonts/OpenSans-latin-ext.woff2') format('woff2');
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+        U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
+        U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
 @theme {
     --radius-4xl: 2rem;
+    /* Masa radius scale. Only --radius-pill is a new utility -- sm/md/lg/xl live
+       as raw --radius-token-* on html (below) since Tailwind v4 already ships
+       --radius-sm..xl with different values that existing `rounded-*` utilities
+       depend on. Masa `md` (0.75rem) == Tailwind's `rounded-xl`, which is what
+       the templates already use, so corners are unchanged. */
+    --radius-pill: var(--radius-token-pill);
 
     --color-primary: var(--clr-primary);
     --color-primary-shade-a: var(--clr-primary-shade-a);
@@ -17,7 +48,33 @@
     --color-grey-2: var(--clr-grey-2);
     --color-grey-1: var(--clr-grey-1);
 
+    /* Semantic status palette (Masa "Semantic Colors") -> bg-warning, text-warning,
+       bg-warning-bg, ... likewise positive / negative. */
+    --color-warning: var(--clr-warning);
+    --color-warning-bg: var(--clr-warning-bg);
+    --color-positive: var(--clr-positive);
+    --color-positive-bg: var(--clr-positive-bg);
+    --color-negative: var(--clr-negative);
+    --color-negative-bg: var(--clr-negative-bg);
+
+    /* Semantic role aliases onto the grey scale (Masa) -> bg-surface,
+       bg-surface-card, text-text-body, text-text-muted, border-border. */
+    --color-surface: var(--clr-surface);
+    --color-surface-card: var(--clr-surface-card);
+    --color-text-body: var(--clr-text-body);
+    --color-text-muted: var(--clr-text-muted);
+    --color-border: var(--clr-border);
+
     --font-primary: var(--type-font-primary);
+
+    /* Masa font-weight ladder. font-normal/bold already match Tailwind defaults;
+       only semibold (600) needs registering for `font-semibold`. */
+    --font-weight-semibold: var(--type-weight-semibold);
+
+    /* Masa line-height tokens -> leading-tight (overrides Tailwind's 1.25),
+       leading-body. */
+    --leading-tight: var(--type-line-tight);
+    --leading-body: var(--type-line-body);
 
     --text-scale-7: var(--type-scale-7);
     --text-scale-6: var(--type-scale-6);
@@ -68,6 +125,24 @@ html {
     --clr-grey-2: #e9ecef;
     --clr-grey-1: #f8f9fa;
 
+    /* Semantic status palette (Masa). Each pairs a saturated colour with a pale
+       tint for status chips. Not theme-inverted -- the -bg tints are tuned for
+       light surfaces; revisit if these get used on dark backgrounds. */
+    --clr-warning: #e67700;
+    --clr-warning-bg: #fff3bf;
+    --clr-positive: #2b8a3e;
+    --clr-positive-bg: #d3f9d8;
+    --clr-negative: #c92a2a;
+    --clr-negative-bg: #ffe3e3;
+
+    /* Semantic role aliases so templates can stop hard-coding grey-N. These
+       follow the grey scale, so they invert with it in dark mode. */
+    --clr-surface: var(--clr-grey-1);
+    --clr-surface-card: var(--clr-grey-1);
+    --clr-text-body: var(--clr-grey-6);
+    --clr-text-muted: var(--clr-grey-5);
+    --clr-border: var(--clr-grey-3);
+
     --clr-gradient-neutral: linear-gradient(109deg, #fff 0%, var(--clr-grey-2) 100%);
     --clr-gradient-light: linear-gradient(109deg, #fff 0%, var(--clr-grey-2) 100%);
     --clr-gradient-dark: linear-gradient(119deg, var(--clr-grey-5) 0%, var(--clr-grey-6) 100%);
@@ -96,12 +171,30 @@ html {
     --type-scale--1: 0.8rem;
     --type-scale--2: 0.6375rem;
 
+    /* Masa type ladder metadata. Open Sans ships regular/semibold/bold only. */
+    --type-weight-regular: 400;
+    --type-weight-semibold: 600;
+    --type-weight-bold: 700;
+    --type-line-tight: 1.15;
+    --type-line-body: 1.5;
+
+    /* Masa radius scale, namespaced (see the --radius-pill note in @theme).
+       Reference these from hand-written CSS; templates use `rounded-*`. */
+    --radius-token-sm: 0.5rem;
+    --radius-token-md: 0.75rem;
+    --radius-token-lg: 1rem;
+    --radius-token-xl: 1.5rem;
+    --radius-token-pill: 999px;
+
     --shadow-token-md: 0 0 8px rgba(0, 0, 0, 0.5);
 
+    /* Masa "pressed" (inset) shadows -- soft dual-direction, tuned per theme.
+       The previous values reused --clr-grey-5/6, which invert in dark mode and
+       produced a harsh near-white inset; the html.dark block now overrides. */
     --shadow-token-pressed:
-        2px 2px 4px 0px var(--clr-grey-6) inset, -2px -2px 4px 0px var(--clr-grey-5) inset;
+        inset 3px 3px 6px rgba(173, 181, 189, 0.35), inset -3px -3px 6px rgba(255, 255, 255, 0.8);
     --shadow-token-pressed-secondary:
-        2px 2px 4px 0px var(--clr-secondary) inset, -2px -2px 4px 0px var(--clr-secondary-shade-b) inset;
+        inset 3px 3px 6px rgba(0, 49, 83, 0.09), inset -3px -3px 6px rgba(51, 170, 255, 0.2);
 
     --shadow-token-flat: 8px 8px 16px 0px var(--clr-grey-3), -8px -8px 16px 0px #fff;
     --shadow-token-convex: 4px 4px 8px 0px var(--clr-grey-3), -4px -4px 8px 0px #fff;
@@ -139,6 +232,13 @@ html.dark {
 
     --shadow-token-flat: 0px 4px 4px 0px rgba(0, 0, 0, 0.25), 8px 8px 16px 0px #16181b;
     --shadow-token-convex: 4px 4px 8px 0px rgba(0, 0, 0, 0.5), -4px -4px 8px 0px #16181b;
+
+    /* Pressed shadows for dark surfaces (Masa): the light "highlight" edge drops
+       to a near-invisible white, the "shadow" edge to solid black. */
+    --shadow-token-pressed:
+        inset 3px 3px 6px rgba(0, 0, 0, 0.4), inset -3px -3px 6px rgba(255, 255, 255, 0.04);
+    --shadow-token-pressed-secondary:
+        inset 3px 3px 6px rgba(0, 0, 0, 0.35), inset -3px -3px 6px rgba(51, 170, 255, 0.15);
 }
 
 @media (max-width: 768px) {
@@ -162,11 +262,11 @@ body {
     input[type='search'],
     textarea {
         width: 100%;
-        border-radius: 0.75rem;
+        border-radius: var(--radius-token-md);
         padding: 0.5rem 0.75rem;
-        background-color: var(--clr-grey-1);
-        color: var(--clr-grey-6);
-        border: 1px solid var(--clr-grey-3);
+        background-color: var(--clr-surface);
+        color: var(--clr-text-body);
+        border: 1px solid var(--clr-border);
     }
 
     input[type='text']:focus,
@@ -238,7 +338,7 @@ body {
     .markdown-body h2,
     .markdown-body h3,
     .markdown-body h4 {
-        font-weight: 600;
+        font-weight: var(--type-weight-semibold);
         color: var(--clr-heading);
         margin-top: 1em;
         margin-bottom: 0.5em;
@@ -255,9 +355,9 @@ body {
     .markdown-body ul { list-style: disc; }
     .markdown-body ol { list-style: decimal; }
     .markdown-body blockquote {
-        border-left: 3px solid var(--clr-grey-3);
+        border-left: 3px solid var(--clr-border);
         padding-left: 1em;
-        color: var(--clr-grey-5);
+        color: var(--clr-text-muted);
         margin-bottom: 0.75em;
     }
     .markdown-body code {
@@ -269,7 +369,7 @@ body {
     }
     .markdown-body pre {
         background-color: var(--clr-grey-2);
-        border-radius: 0.75rem;
+        border-radius: var(--radius-token-md);
         padding: 0.75em 1em;
         overflow-x: auto;
         margin-bottom: 0.75em;
@@ -285,7 +385,7 @@ body {
     }
     .markdown-body th,
     .markdown-body td {
-        border: 1px solid var(--clr-grey-3);
+        border: 1px solid var(--clr-border);
         padding: 0.4em 0.6em;
         text-align: left;
     }
