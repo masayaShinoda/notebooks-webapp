@@ -14,11 +14,15 @@
     <div>
       <label for="{{ field.id_for_label }}" class="block text-scale-neg-1 font-medium text-grey-5 mb-1">{{ field.label }}</label>
       {{ field }}
-      {% for error in field.errors %}
-      <p class="text-scale-neg-2 text-red-600 mt-1">{{ error }}</p>
-      {% endfor %}
+      {% if field.errors %}
+      <div id="{{ field.auto_id }}_error" role="alert">
+        {% for error in field.errors %}
+        <p class="text-scale-neg-1 text-danger mt-1">{{ error }}</p>
+        {% endfor %}
+      </div>
+      {% endif %}
       {% if field.help_text %}
-      <p class="text-scale-neg-2 text-grey-4 mt-1">{{ field.help_text|safe }}</p>
+      <p id="{{ field.auto_id }}_helptext" class="text-scale-neg-1 text-grey-5 mt-1">{{ field.help_text|safe }}</p>
       {% endif %}
     </div>
     {% endfor %}
@@ -28,7 +32,7 @@
   </form>
 
   <p class="text-scale-neg-1 text-grey-5 mt-6">
-    Already have an account? <a href="{% url 'accounts:login' %}" class="text-secondary hover:underline transition-colors">Sign in</a>.
+    Already have an account? <a href="{% url 'accounts:login' %}" class="text-interactive hover:underline transition-colors">Sign in</a>.
   </p>
 </div>
 {% endblock %}

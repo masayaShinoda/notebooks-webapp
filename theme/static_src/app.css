@@ -65,6 +65,16 @@
     --color-text-muted: var(--clr-text-muted);
     --color-border: var(--clr-border);
 
+    /* Theme-aware interactive accents -> text-interactive, hover:text-interactive,
+       text-danger, hover:text-danger. The raw brand colours are tuned for light
+       surfaces only (secondary #0077cc is ~3.4:1 on the dark surface, navy
+       primary ~1.2:1); these swap to the brighter shade in dark mode so text
+       links / icon buttons / focus rings stay >=4.5:1 both ways. `--clr-danger`
+       is for destructive-action text on surfaces -- distinct from the
+       chip-oriented --clr-negative / --clr-negative-bg pair. */
+    --color-interactive: var(--clr-interactive);
+    --color-danger: var(--clr-danger);
+
     --font-primary: var(--type-font-primary);
 
     /* Masa font-weight ladder. font-normal/bold already match Tailwind defaults;
@@ -142,6 +152,11 @@ html {
     --clr-text-body: var(--clr-grey-6);
     --clr-text-muted: var(--clr-grey-5);
     --clr-border: var(--clr-grey-3);
+
+    /* Theme-aware interactive accents (see the @theme note). Light values here;
+       html.dark overrides both. */
+    --clr-interactive: var(--clr-secondary);
+    --clr-danger: #dc2626;
 
     --clr-gradient-neutral: linear-gradient(109deg, #fff 0%, var(--clr-grey-2) 100%);
     --clr-gradient-light: linear-gradient(109deg, #fff 0%, var(--clr-grey-2) 100%);
@@ -221,6 +236,11 @@ html.dark {
        mode (e.g. the auth-page h1's `dark:text-secondary-shade-b`). */
     --clr-heading: var(--clr-secondary-shade-b);
 
+    /* Interactive accents: brighter shade so text links / icon buttons /
+       focus rings clear 4.5:1 on the dark surface (#212429). */
+    --clr-interactive: var(--clr-secondary-shade-b);
+    --clr-danger: #f87171;
+
     --clr-grey-1: #212429;
     --clr-grey-2: #343a40;
     --clr-grey-3: #495057;
@@ -267,6 +287,18 @@ body {
         background-color: var(--clr-surface);
         color: var(--clr-text-body);
         border: 1px solid var(--clr-border);
+        /* Elevation + focus transition sits on the RESTING state (not inside
+           :focus) so it runs symmetrically -- eases in on focus AND back out
+           on blur. Paint-level properties only, never geometry, so an
+           in-flight transition can't block typing or reflow the pane. The
+           note title/body fields swap `shadow-*` on focus and inherit this;
+           the notebook title field is a plain bordered input and gets the
+           border/outline half. Duration + easing match Tailwind's
+           `transition-shadow` default (used on every button/link) so
+           utility- and CSS-driven inputs feel identical. */
+        transition-property: box-shadow, border-color, background-color, outline-color, outline-offset;
+        transition-duration: 150ms;
+        transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
     }
 
     input[type='text']:focus,
@@ -274,9 +306,22 @@ body {
     input[type='password']:focus,
     input[type='search']:focus,
     textarea:focus {
-        outline: 2px solid var(--clr-secondary);
+        outline: 2px solid var(--color-interactive);
         outline-offset: 1px;
-        transition: outline-offset 150ms ease, outline-color 150ms ease;
+    }
+}
+
+/* Unlayered so it beats the @layer base / utility durations. Covers the input
+   elevation transition plus every template-level `transition-shadow`, the swatch
+   `hover:scale` transform, the #save-status fade-in keyframe, and Alpine
+   x-transitions. */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
     }
 }
 
@@ -295,10 +340,18 @@ body {
         touch-action: manipulation;
     }
 
+    /* Native <button> has no pointer cursor in this Tailwind build's Preflight;
+       <a> already does. Radio/checkbox labels are click targets too. */
+    button:not(:disabled),
+    [role='button'],
+    label:has(> :is(input[type='radio'], input[type='checkbox'])) {
+        cursor: pointer;
+    }
+
     a:focus-visible,
     button:focus-visible,
     summary:focus-visible {
-        outline: 2px solid var(--clr-secondary);
+        outline: 2px solid var(--color-interactive);
         outline-offset: 2px;
         border-radius: inherit;
         transition: outline-offset 150ms ease, outline-color 150ms ease;

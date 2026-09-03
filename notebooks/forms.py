@@ -24,13 +24,25 @@ class NoteForm(forms.Form):
         max_length=200, required=False,
         widget=forms.TextInput(attrs={
             'placeholder': 'Untitled note',
-            'class': 'text-scale-2 font-semibold border-none shadow-none px-0 bg-transparent rounded-lg focus:outline-none focus:shadow-pressed focus:px-2 transition-shadow',
+            # No visible <label> in the editor -- only the placeholder -- so name
+            # the field for assistive tech.
+            'aria-label': 'Note title',
+            # Elevation transition is inherited from the @layer base input rule
+            # (theme/static_src/app.css) so it eases in and out symmetrically.
+            # Padding is left to that base rule too -- constant, no focus-time
+            # shift, and it lines up with the body text below. The base rule's
+            # 2px :focus outline is kept (no `focus:outline-none`) so keyboard
+            # focus is visible -- `shadow-pressed` alone is too faint in dark mode.
+            'class': 'text-scale-2 font-semibold border-none shadow-none bg-transparent rounded-lg focus:shadow-pressed',
         }),
     )
     body = forms.CharField(
         required=False,
         widget=forms.Textarea(attrs={
             'placeholder': 'Start writing in Markdown…',
-            'class': 'h-full resize-none border-none shadow-flat focus:outline-none focus:shadow-pressed transition-shadow',
+            'aria-label': 'Note body (Markdown)',
+            # transition (incl. box-shadow) inherited from the @layer base
+            # input rule -- see NoteForm.title above.
+            'class': 'h-full resize-none border-none shadow-flat focus:shadow-pressed',
         }),
     )

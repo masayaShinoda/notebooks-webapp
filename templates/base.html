@@ -20,6 +20,7 @@
   <script src="{% static 'js/alpine.min.js' %}" defer></script>
 </head>
 <body class="h-dvh flex flex-col overflow-hidden bg-grey-1 text-grey-6 font-primary" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:top-3 focus:left-3 focus:rounded-xl focus:bg-grey-1 focus:px-4 focus:py-2 focus:shadow-flat focus:text-interactive">Skip to content</a>
   {% if user.is_authenticated %}
   <header class="shrink-0 flex items-center justify-between px-horizontal py-4 border-b border-grey-2 dark:border-grey-2">
     <a href="{% url 'notebooks:workspace' %}" hx-get="{% url 'notebooks:workspace' %}" hx-target="#notes-pane" hx-push-url="true"
@@ -40,17 +41,17 @@
     }">
       <button type="button" @click="toggle()" :class="dark ? 'shadow-pressed-secondary' : 'shadow-flat'"
               class="w-11 h-11 rounded-full grid place-items-center text-grey-5 dark:text-grey-5 hover:shadow-convex active:shadow-pressed transition-shadow" aria-label="Toggle dark mode">
-        <span x-show="!dark" x-transition.opacity.duration.150ms>🌙</span>
-        <span x-show="dark" x-cloak x-transition.opacity.duration.150ms>☀️</span>
+        <span x-show="!dark" x-cloak x-transition.opacity.duration.150ms aria-hidden="true">🌙</span>
+        <span x-show="dark" x-cloak x-transition.opacity.duration.150ms aria-hidden="true">☀️</span>
       </button>
       <form method="post" action="{% url 'accounts:logout' %}">
         {% csrf_token %}
-        <button type="submit" class="-my-2 py-2 text-sm text-grey-5 hover:text-primary active:text-primary-shade-a dark:hover:text-secondary-shade-b dark:active:text-secondary-shade-b transition-colors">Sign out</button>
+        <button type="submit" class="-my-2 py-2 text-scale-neg-1 text-grey-5 hover:text-interactive active:text-interactive transition-colors">Sign out</button>
       </form>
     </div>
   </header>
   {% endif %}
-  <main class="{% block main_class %}flex-1 min-h-0 overflow-y-auto px-horizontal py-6{% endblock %}">
+  <main id="main" class="{% block main_class %}flex-1 min-h-0 overflow-y-auto px-horizontal py-6{% endblock %}">
     {% block content %}{% endblock %}
   </main>
 </body>

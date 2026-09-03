@@ -15,12 +15,12 @@
 >
   <div class="flex-1 min-h-0 px-horizontal py-4 md:py-6 overflow-hidden">
     <div class="h-full max-w-[96rem] mx-auto grid grid-cols-1 xl:grid-cols-[16rem_20rem_1fr] gap-4 md:gap-6">
-      <aside id="notebook-rail" :class="mobilePane === 'notebooks' ? 'block' : 'hidden xl:block'"
-             class="min-h-0 overflow-y-auto overscroll-contain rounded-2xl bg-grey-1 dark:bg-grey-1 shadow-flat p-5">
+      <aside id="notebook-rail" aria-label="Notebooks" :class="mobilePane === 'notebooks' ? 'block' : 'hidden xl:block'"
+             class="min-h-0 overflow-y-auto overscroll-contain rounded-2xl bg-grey-1 dark:bg-grey-1 shadow-flat p-5 border border-grey-2">
         {% include "notebooks/partials/notebook_rail.html" %}
       </aside>
       <section id="notes-pane" :class="mobilePane === 'notes' ? 'block' : 'hidden xl:block'"
-               class="min-h-0 overflow-y-auto overscroll-contain rounded-2xl bg-grey-1 dark:bg-grey-1 shadow-flat p-5">
+               class="min-h-0 overflow-y-auto overscroll-contain rounded-2xl bg-grey-1 dark:bg-grey-1 shadow-flat p-5 border border-grey-2">
         {% if notebook_form %}
           {% include "notebooks/partials/notebook_form.html" %}
         {% elif active_notebook %}
@@ -30,7 +30,7 @@
         {% endif %}
       </section>
       <section id="editor-pane" :class="mobilePane === 'editor' ? 'block' : 'hidden xl:block'"
-               class="min-h-0 overflow-y-auto overscroll-contain rounded-2xl bg-grey-1 dark:bg-grey-1 shadow-flat p-6">
+               class="min-h-0 overflow-y-auto overscroll-contain rounded-2xl bg-grey-1 dark:bg-grey-1 shadow-flat p-6 border border-grey-2">
         {% if active_note %}
           {% include "notebooks/partials/note_editor.html" %}
         {% else %}
@@ -39,10 +39,10 @@
       </section>
     </div>
   </div>
-  <nav class="xl:hidden shrink-0 flex border-t border-grey-2 dark:border-grey-2 pb-[env(safe-area-inset-bottom,0px)]">
-    <button type="button" @click="mobilePane = 'notebooks'" :class="mobilePane === 'notebooks' ? 'text-secondary' : 'text-grey-4'" class="flex-1 py-3 text-scale-neg-1 font-medium hover:text-secondary active:text-primary dark:active:text-secondary-shade-b transition-colors">Notebooks</button>
-    <button type="button" @click="mobilePane = 'notes'" :class="mobilePane === 'notes' ? 'text-secondary' : 'text-grey-4'" class="flex-1 py-3 text-scale-neg-1 font-medium hover:text-secondary active:text-primary dark:active:text-secondary-shade-b transition-colors">Notes</button>
-    <button type="button" @click="mobilePane = 'editor'" :class="mobilePane === 'editor' ? 'text-secondary' : 'text-grey-4'" class="flex-1 py-3 text-scale-neg-1 font-medium hover:text-secondary active:text-primary dark:active:text-secondary-shade-b transition-colors">Editor</button>
+  <nav aria-label="Panels" class="xl:hidden shrink-0 flex border-t border-grey-2 dark:border-grey-2 pb-[env(safe-area-inset-bottom,0px)]">
+    <button type="button" @click="mobilePane = 'notebooks'" :aria-current="mobilePane === 'notebooks' ? 'page' : 'false'" :class="mobilePane === 'notebooks' ? 'text-interactive' : 'text-grey-5'" class="flex-1 py-3 text-scale-neg-1 font-medium hover:text-interactive active:text-interactive transition-colors">Notebooks</button>
+    <button type="button" @click="mobilePane = 'notes'" :aria-current="mobilePane === 'notes' ? 'page' : 'false'" :class="mobilePane === 'notes' ? 'text-interactive' : 'text-grey-5'" class="flex-1 py-3 text-scale-neg-1 font-medium hover:text-interactive active:text-interactive transition-colors">Notes</button>
+    <button type="button" @click="mobilePane = 'editor'" :aria-current="mobilePane === 'editor' ? 'page' : 'false'" :class="mobilePane === 'editor' ? 'text-interactive' : 'text-grey-5'" class="flex-1 py-3 text-scale-neg-1 font-medium hover:text-interactive active:text-interactive transition-colors">Editor</button>
   </nav>
 </div>
 {% endblock %}

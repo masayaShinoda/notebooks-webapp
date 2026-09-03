@@ -170,3 +170,39 @@ class MarkdownRenderingTests(TestCase):
         html = render_markdown('- one\n- two\n\n| a | b |\n|---|---|\n| 1 | 2 |\n')
         self.assertIn('<li>one</li>', html)
         self.assertIn('<table>', html)
+
+
+class WorkspaceAccessibilityTests(TestCase):
+    """Guards the accessibility markup added in the interactive-element pass:
+    a labelled color radio group, a named "new notebook" control, a skip link.
+    """
+
+    def setUp(self):
+        User.objects.create_user(username='alice', password='pw')
+        self.client.login(username='alice', password='pw')
+
+    def test_new_notebook_form_labels_the_color_radio_group(self):
+        resp = self.client.get(reverse('notebooks:notebook_create'))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn('<fieldset', body)
+        self.assertIn('<legend', body)
+        # RadioSelect emits real radio inputs, not a <select>.
+        self.assertIn('type="radio"', body)
+        self.assertNotIn('<select', body)
+
+    def test_add_notebook_control_has_accessible_name(self):
+        resp = self.client.get(reverse('notebooks:workspace'))
+        self.assertContains(resp, 'aria-label="New notebook"')
+
+    def test_base_template_has_skip_link_and_main_landmark(self):
+        resp = self.client.get(reverse('notebooks:workspace'))
+        self.assertContains(resp, 'href="#main"')
+        self.assertContains(resp, 'id="main"')
+
+    def test_invalid_title_marks_the_field_and_names_the_error(self):
+        resp = self.client.post(reverse('notebooks:notebook_create'), {'title': '', 'color': 'slate'})
+        body = resp.content.decode()
+        self.assertIn('aria-invalid="true"', body)
+        self.assertIn('id="id_title_error"', body)
+        self.assertIn('aria-describedby="id_title_error"', body)
