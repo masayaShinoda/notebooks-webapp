@@ -14,6 +14,25 @@
       document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#212429' : '#f8f9fa');
     })();
   </script>
+  <script>
+    // Registered here rather than as an inline x-data object because the theme
+    // toggle is rendered twice -- the desktop header and the mobile app bar's
+    // overflow menu. Must run before alpine.min.js (which is `defer`), same
+    // ordering contract as offline-notes.js.
+    document.addEventListener('alpine:init', function () {
+      Alpine.data('themeToggle', function () {
+        return {
+          dark: document.documentElement.classList.contains('dark'),
+          toggle() {
+            this.dark = !this.dark;
+            document.documentElement.classList.toggle('dark', this.dark);
+            localStorage.setItem('theme', this.dark ? 'dark' : 'light');
+            document.querySelector('meta[name="theme-color"]').setAttribute('content', this.dark ? '#212429' : '#f8f9fa');
+          },
+        };
+      });
+    });
+  </script>
   <link rel="icon" type="image/svg+xml" href="{% static 'img/logo.svg' %}">
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   <script src="{% static 'js/htmx.min.js' %}"></script>
@@ -23,7 +42,7 @@
 <body class="h-dvh flex flex-col overflow-hidden bg-grey-1 text-grey-6 font-primary" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
   <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:top-3 focus:left-3 focus:rounded-xl focus:bg-grey-1 focus:px-4 focus:py-2 focus:shadow-flat focus:text-interactive">Skip to content</a>
   {% if user.is_authenticated %}
-  <header class="shrink-0 flex items-center justify-between px-horizontal py-4 border-b border-grey-2 dark:border-grey-2">
+  <header class="shrink-0 flex items-center justify-between px-horizontal py-4 border-b border-grey-2 dark:border-grey-2 {% block header_extra_class %}{% endblock %}">
     <a href="{% url 'notebooks:workspace' %}" hx-get="{% url 'notebooks:workspace' %}" hx-target="#notes-pane" hx-push-url="true"
        class="flex items-center gap-2 font-semibold text-primary dark:text-secondary-shade-b">
       <svg width="24" height="24" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg" class="shrink-0" aria-hidden="true">
@@ -31,15 +50,7 @@
       </svg>
       Notebooks
     </a>
-    <div class="flex items-center gap-4" x-data="{
-      dark: document.documentElement.classList.contains('dark'),
-      toggle() {
-        this.dark = !this.dark;
-        document.documentElement.classList.toggle('dark', this.dark);
-        localStorage.setItem('theme', this.dark ? 'dark' : 'light');
-        document.querySelector('meta[name=&quot;theme-color&quot;]').setAttribute('content', this.dark ? '#212429' : '#f8f9fa');
-      }
-    }">
+    <div class="flex items-center gap-4" x-data="themeToggle">
       <button type="button" @click="toggle()" :class="dark ? 'shadow-pressed-secondary' : 'shadow-flat'"
               class="w-11 h-11 rounded-full grid place-items-center text-grey-5 dark:text-grey-5 hover:shadow-convex active:shadow-pressed transition-shadow" aria-label="Toggle dark mode">
         <span x-show="!dark" x-cloak x-transition.opacity.duration.150ms aria-hidden="true">🌙</span>

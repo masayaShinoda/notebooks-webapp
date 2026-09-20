@@ -1,3 +1,5 @@
+import json
+
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -12,6 +14,21 @@ from .models import Note, Notebook
 
 def _is_htmx(request):
     return request.headers.get('HX-Request') == 'true'
+
+
+def _pane(response, pane):
+    """Tell the single-pane mobile layout which pane this response belongs to.
+
+    The client cannot infer it: htmx fires htmx:afterSwap for out-of-band
+    swaps too, so a response that swaps #editor-pane directly and #notes-pane
+    OOB (see _note_detail_response) is indistinguishable from the reverse.
+    Saying it explicitly is also the only order-independent answer.
+
+    Deliberately not set by note_save/note_preview -- those fire on an autosave
+    debounce and must never move the user off the pane they are on.
+    """
+    response['HX-Trigger'] = json.dumps({'pane': pane})
+    return response
 
 
 def _base_context(request, active_notebook=None, notes=None, active_note=None, **extra):
@@ -51,7 +68,7 @@ def _notebook_form_response(request, form, active_notebook=None):
     if _is_htmx(request):
         body = render_to_string('notebooks/partials/notebook_form.html', context, request=request)
         body += render_to_string('notebooks/partials/oob_editor_pane.html', context, request=request)
-        return HttpResponse(body)
+        return _pane(HttpResponse(body), 'notes')
     return render(request, 'notebooks/workspace.html', context)
 
 
@@ -66,7 +83,7 @@ def _notebook_detail_response(request, notebook, push_url=False):
         body = render_to_string('notebooks/partials/notes_list.html', context, request=request)
         body += render_to_string('notebooks/partials/oob_rail.html', context, request=request)
         body += render_to_string('notebooks/partials/oob_editor_pane.html', context, request=request)
-        response = HttpResponse(body)
+        response = _pane(HttpResponse(body), 'notes')
         if push_url:
             response['HX-Push-Url'] = reverse('notebooks:notebook_detail', args=[notebook.id])
         return response
@@ -86,7 +103,7 @@ def _note_detail_response(request, notebook, note, push_url=False):
     if _is_htmx(request):
         body = render_to_string('notebooks/partials/note_editor.html', context, request=request)
         body += render_to_string('notebooks/partials/oob_notes_pane.html', context, request=request)
-        response = HttpResponse(body)
+        response = _pane(HttpResponse(body), 'editor')
         if push_url:
             response['HX-Push-Url'] = reverse('notebooks:note_detail', args=[notebook.id, note.id])
         return response
@@ -100,7 +117,7 @@ def workspace(request):
         body = render_to_string('notebooks/partials/notes_empty.html', context, request=request)
         body += render_to_string('notebooks/partials/oob_rail.html', context, request=request)
         body += render_to_string('notebooks/partials/oob_editor_pane.html', context, request=request)
-        return HttpResponse(body)
+        return _pane(HttpResponse(body), 'notebooks')
     return render(request, 'notebooks/workspace.html', context)
 
 
@@ -150,7 +167,7 @@ def notebook_delete(request, notebook_id):
         body = render_to_string('notebooks/partials/notes_empty.html', context, request=request)
         body += render_to_string('notebooks/partials/oob_rail.html', context, request=request)
         body += render_to_string('notebooks/partials/oob_editor_pane.html', context, request=request)
-        response = HttpResponse(body)
+        response = _pane(HttpResponse(body), 'notebooks')
         response['HX-Push-Url'] = reverse('notebooks:workspace')
         return response
     return redirect('notebooks:workspace')
@@ -221,7 +238,7 @@ def note_delete(request, notebook_id, note_id):
         context = _base_context(request, active_notebook=notebook, notes=notebook.notes.all())
         body = render_to_string('notebooks/partials/editor_empty.html', context, request=request)
         body += render_to_string('notebooks/partials/oob_notes_pane.html', context, request=request)
-        response = HttpResponse(body)
+        response = _pane(HttpResponse(body), 'notes')
         response['HX-Push-Url'] = reverse('notebooks:notebook_detail', args=[notebook.id])
         return response
     return redirect('notebooks:notebook_detail', notebook_id=notebook.id)

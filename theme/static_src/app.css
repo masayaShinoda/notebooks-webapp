@@ -102,6 +102,7 @@
     --shadow-pressed-secondary: var(--shadow-token-pressed-secondary);
     --shadow-flat: var(--shadow-token-flat);
     --shadow-convex: var(--shadow-token-convex);
+    --shadow-raised: var(--shadow-token-raised);
 
     --background-image-gradient-neutral: var(--clr-gradient-neutral);
     --background-image-gradient-light: var(--clr-gradient-light);
@@ -214,6 +215,12 @@ html {
     --shadow-token-flat: 8px 8px 16px 0px var(--clr-grey-3), -8px -8px 16px 0px #fff;
     --shadow-token-convex: 4px 4px 8px 0px var(--clr-grey-3), -4px -4px 8px 0px #fff;
 
+    /* Directional drop shadow for things that genuinely float above the page
+       (the mobile FAB, the app-bar menu). Neumorphism assumes the element is
+       carved from the surface it sits on, which is wrong for an overlay, and
+       --shadow-token-md is an even glow with no sense of lift. */
+    --shadow-token-raised: 0 6px 16px rgba(0, 0, 0, 0.18);
+
     /* Fixed accent palette for notebook color-coding. Applied via inline
        `style="background-color: var(--notebook-color-X)"` rather than dynamic
        Tailwind classes, since a template-interpolated class name like
@@ -252,6 +259,8 @@ html.dark {
 
     --shadow-token-flat: 0px 4px 4px 0px rgba(0, 0, 0, 0.25), 8px 8px 16px 0px #16181b;
     --shadow-token-convex: 4px 4px 8px 0px rgba(0, 0, 0, 0.5), -4px -4px 8px 0px #16181b;
+    /* Needs to read against #212429, so it goes considerably deeper than light. */
+    --shadow-token-raised: 0 6px 18px rgba(0, 0, 0, 0.55);
 
     /* Pressed shadows for dark surfaces (Masa): the light "highlight" edge drops
        to a near-invisible white, the "shadow" edge to solid black. */

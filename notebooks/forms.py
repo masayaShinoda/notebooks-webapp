@@ -33,7 +33,7 @@ class NoteForm(forms.Form):
             # shift, and it lines up with the body text below. The base rule's
             # 2px :focus outline is kept (no `focus:outline-none`) so keyboard
             # focus is visible -- `shadow-pressed` alone is too faint in dark mode.
-            'class': 'text-scale-2 font-semibold border-none shadow-none bg-transparent rounded-lg focus:shadow-pressed',
+            'class': 'text-scale-2 font-semibold border-none shadow-none bg-transparent rounded-lg focus:shadow-pressed max-xl:px-0',
         }),
     )
     body = forms.CharField(
@@ -43,6 +43,16 @@ class NoteForm(forms.Form):
             'aria-label': 'Note body (Markdown)',
             # transition (incl. box-shadow) inherited from the @layer base
             # input rule -- see NoteForm.title above.
-            'class': 'h-full resize-none border-none shadow-flat focus:shadow-pressed',
+            # Below xl the editor *is* the screen, so the raised card reads as
+            # one more nested layer rather than a surface -- flatten it there
+            # and keep the neumorphic treatment for the desktop three-pane view.
+            # The base :focus outline goes too: on a full-viewport textarea it
+            # draws a box around the entire writing area, which is the exact
+            # nesting we're removing. Safe here because the caret is the focus
+            # cue and there is no sibling control to confuse it with -- the
+            # title input above keeps its ring.
+            'class': 'h-full resize-none border-none shadow-flat focus:shadow-pressed '
+                     'max-xl:shadow-none max-xl:focus:shadow-none max-xl:px-0 '
+                     'max-xl:focus:outline-none',
         }),
     )
