@@ -17,6 +17,7 @@
   <link rel="icon" type="image/svg+xml" href="{% static 'img/logo.svg' %}">
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   <script src="{% static 'js/htmx.min.js' %}"></script>
+  <script src="{% static 'js/offline-notes.js' %}" defer></script>
   <script src="{% static 'js/alpine.min.js' %}" defer></script>
 </head>
 <body class="h-dvh flex flex-col overflow-hidden bg-grey-1 text-grey-6 font-primary" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>

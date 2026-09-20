@@ -40,9 +40,9 @@
     </div>
   </div>
   <nav aria-label="Panels" class="xl:hidden shrink-0 flex border-t border-grey-2 dark:border-grey-2 pb-[env(safe-area-inset-bottom,0px)]">
-    <button type="button" @click="mobilePane = 'notebooks'" :aria-current="mobilePane === 'notebooks' ? 'page' : 'false'" :class="mobilePane === 'notebooks' ? 'text-interactive' : 'text-grey-5'" class="flex-1 py-3 text-scale-neg-1 font-medium hover:text-interactive active:text-interactive transition-colors">Notebooks</button>
-    <button type="button" @click="mobilePane = 'notes'" :aria-current="mobilePane === 'notes' ? 'page' : 'false'" :class="mobilePane === 'notes' ? 'text-interactive' : 'text-grey-5'" class="flex-1 py-3 text-scale-neg-1 font-medium hover:text-interactive active:text-interactive transition-colors">Notes</button>
-    <button type="button" @click="mobilePane = 'editor'" :aria-current="mobilePane === 'editor' ? 'page' : 'false'" :class="mobilePane === 'editor' ? 'text-interactive' : 'text-grey-5'" class="flex-1 py-3 text-scale-neg-1 font-medium hover:text-interactive active:text-interactive transition-colors">Editor</button>
+    <button type="button" @click="mobilePane = 'notebooks'" :aria-current="mobilePane === 'notebooks' ? 'page' : 'false'" :class="mobilePane === 'notebooks' ? 'text-interactive' : 'text-grey-5'" class="flex-1 py-4 text-scale-0 font-medium hover:text-interactive active:text-interactive transition-colors">Notebooks</button>
+    <button type="button" @click="mobilePane = 'notes'" :aria-current="mobilePane === 'notes' ? 'page' : 'false'" :class="mobilePane === 'notes' ? 'text-interactive' : 'text-grey-5'" class="flex-1 py-4 text-scale-0 font-medium hover:text-interactive active:text-interactive transition-colors">Notes</button>
+    <button type="button" @click="mobilePane = 'editor'" :aria-current="mobilePane === 'editor' ? 'page' : 'false'" :class="mobilePane === 'editor' ? 'text-interactive' : 'text-grey-5'" class="flex-1 py-4 text-scale-0 font-medium hover:text-interactive active:text-interactive transition-colors">Editor</button>
   </nav>
 </div>
 {% endblock %}
