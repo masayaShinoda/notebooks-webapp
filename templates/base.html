@@ -1,10 +1,16 @@
-{% load static %}
+{% load static vstatic %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#f8f9fa">
+  {% comment %}
+  Private instance: note content is behind auth anyway, but keep the public
+  sign-in/registration pages out of search and AI indexes. Paired with
+  robots.txt and nginx's X-Robots-Tag header -- see DEPLOY.md.
+  {% endcomment %}
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
   <title>{% block title %}Notebooks{% endblock %}</title>
   <script>
     (function () {
@@ -34,10 +40,10 @@
     });
   </script>
   <link rel="icon" type="image/svg+xml" href="{% static 'img/logo.svg' %}">
-  <link rel="stylesheet" href="{% static 'css/app.css' %}">
-  <script src="{% static 'js/htmx.min.js' %}"></script>
-  <script src="{% static 'js/offline-notes.js' %}" defer></script>
-  <script src="{% static 'js/alpine.min.js' %}" defer></script>
+  <link rel="stylesheet" href="{% vstatic 'css/app.css' %}">
+  <script src="{% vstatic 'js/htmx.min.js' %}"></script>
+  <script src="{% vstatic 'js/offline-notes.js' %}" defer></script>
+  <script src="{% vstatic 'js/alpine.min.js' %}" defer></script>
 </head>
 <body class="h-dvh flex flex-col overflow-hidden bg-grey-1 text-grey-6 font-primary" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
   <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:top-3 focus:left-3 focus:rounded-xl focus:bg-grey-1 focus:px-4 focus:py-2 focus:shadow-flat focus:text-interactive">Skip to content</a>

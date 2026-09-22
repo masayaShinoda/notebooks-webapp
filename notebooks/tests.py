@@ -1,5 +1,9 @@
+import os
+import tempfile
+
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.template import Context, Template
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .markdown import render_markdown
@@ -206,3 +210,106 @@ class WorkspaceAccessibilityTests(TestCase):
         self.assertIn('aria-invalid="true"', body)
         self.assertIn('id="id_title_error"', body)
         self.assertIn('aria-describedby="id_title_error"', body)
+
+
+class VStaticTests(TestCase):
+    """The stale-asset regression: a rebuilt file must get a new URL."""
+
+    def _render(self, path):
+        return Template(
+            "{% load vstatic %}{% vstatic path %}"
+        ).render(Context({'path': path}))
+
+    def test_existing_file_gets_mtime_query(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = os.path.join(tmp, 'probe.css')
+            with open(target, 'w') as fh:
+                fh.write('body{}')
+            with override_settings(STATICFILES_DIRS=[tmp], DEBUG=True):
+                url = self._render('probe.css')
+
+        self.assertIn('?v=', url)
+        self.assertTrue(url.split('?v=')[1].isdigit())
+
+    def test_missing_file_falls_back_to_plain_url(self):
+        # app.css is a gitignored build artifact -- a missing file must render,
+        # not raise.
+        with tempfile.TemporaryDirectory() as tmp:
+            with override_settings(STATICFILES_DIRS=[tmp], DEBUG=True):
+                url = self._render('css/not-built-yet.css')
+
+        self.assertNotIn('?v=', url)
+        self.assertTrue(url.endswith('css/not-built-yet.css'))
+
+    def test_version_changes_when_file_is_rebuilt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = os.path.join(tmp, 'probe.css')
+            with open(target, 'w') as fh:
+                fh.write('body{}')
+
+            with override_settings(STATICFILES_DIRS=[tmp], DEBUG=True):
+                before = self._render('probe.css')
+                # Simulate a Tailwind rebuild bumping the mtime.
+                bumped = os.path.getmtime(target) + 120
+                os.utime(target, (bumped, bumped))
+                after = self._render('probe.css')
+
+        self.assertNotEqual(before, after)
+
+
+class ProductionHardeningTests(TestCase):
+    """Deployment-facing behaviour that only shows up with DEBUG off."""
+
+    def test_robots_txt_is_served_as_plain_text_and_disallows_everything(self):
+        response = self.client.get('/robots.txt')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'text/plain')
+        body = response.content.decode()
+        self.assertIn('User-agent: *', body)
+        self.assertIn('Disallow: /', body)
+
+    def test_robots_txt_names_ai_crawlers_explicitly(self):
+        # A wildcard block is not enough: several AI crawlers have treated
+        # `User-agent: *` as not applying to them.
+        body = self.client.get('/robots.txt').content.decode()
+
+        for agent in ('GPTBot', 'ClaudeBot', 'CCBot', 'Google-Extended'):
+            self.assertIn(f'User-agent: {agent}', body)
+
+    def test_base_template_emits_noindex_robots_meta(self):
+        User.objects.create_user(username='meta-user', password='pw')
+        self.client.login(username='meta-user', password='pw')
+
+        body = self.client.get(reverse('notebooks:workspace')).content.decode()
+
+        self.assertIn('name="robots"', body)
+        self.assertIn('noindex', body)
+
+    def test_missing_url_renders_the_custom_404_page(self):
+        # The custom template is only used when DEBUG is off; with DEBUG on
+        # Django serves its own debug 404 instead.
+        with self.settings(DEBUG=False):
+            response = self.client.get('/no-such-page/')
+
+        self.assertEqual(response.status_code, 404)
+        body = response.content.decode()
+        self.assertIn('Error 404: Not Found', body)
+        self.assertIn('Back to home', body)
+        self.assertIn(reverse('notebooks:workspace'), body)
+
+    def test_cross_user_404_uses_the_custom_page_too(self):
+        # Ownership checks 404 rather than 403 so another user's data is never
+        # revealed to exist -- that makes this a routinely reachable page.
+        owner = User.objects.create_user(username='owner-404', password='pw')
+        other = User.objects.create_user(username='other-404', password='pw')
+        notebook = Notebook.objects.create(owner=owner, title='Private')
+
+        self.client.login(username=other.username, password='pw')
+        with self.settings(DEBUG=False):
+            response = self.client.get(
+                reverse('notebooks:notebook_detail', args=[notebook.id])
+            )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertIn('Error 404: Not Found', response.content.decode())

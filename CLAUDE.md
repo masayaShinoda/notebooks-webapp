@@ -17,7 +17,7 @@ uv run manage.py createsuperuser   # provision a user (self-registration is off 
 uv run manage.py runserver     # dev server
 ```
 
-Required `.env` (loaded via django-environ, `config/settings.py`): `NOTES_KEK` has **no default** — the app refuses to start without it, since it's the master key for note encryption. Other vars: `DJANGO_SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`, `ACCOUNT_SIGNUP_ENABLED` (default `False`; flip on to expose the public `/accounts/register/` form).
+Required `.env` (loaded via django-environ, `config/settings.py`) — see `.env.example` for the annotated full list. `NOTES_KEK` has **no default**: the app refuses to start without it, since it's the master key for note encryption. `DJANGO_SECRET_KEY` is likewise required whenever `DEBUG` is off (it keeps an insecure fallback only under `DEBUG=True`). `DEBUG` itself **defaults to `False`**, so an incomplete `.env` fails closed rather than serving debug pages. Other vars: `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `ACCOUNT_SIGNUP_ENABLED` (default `False`; flip on to expose the public `/accounts/register/` form), `ADMIN_URL` (where the admin mounts), `DATABASE_PATH`, `LOG_LEVEL`, and the `SECURE_*` HTTPS toggles.
 
 Tests (stdlib `unittest`/Django test runner — no pytest, no test config in `pyproject.toml`):
 
@@ -30,10 +30,11 @@ uv run manage.py test encryption.tests.EncryptionRoundTripTests.test_wrong_kek_r
 Tailwind CSS: v4, CSS-first config (no `tailwind.config.js`, no npm/node_modules anywhere in the repo). Built with a vendored standalone Tailwind CLI binary at repo root (`./tailwindcss`, gitignored — download from the tailwindcss GitHub releases per the comment in `.gitignore`):
 
 ```bash
-./tailwindcss -i theme/static_src/app.css -o static/css/app.css --watch
+./tailwindcss -i theme/static_src/app.css -o static/css/app.css --watch   # while developing
+./tailwindcss -i theme/static_src/app.css -o static/css/app.css --minify  # the build that gets committed
 ```
 
-Source is `theme/static_src/app.css` (Tailwind `@theme` tokens, custom design system, hand-copied Pygments `codehilite` CSS for both light/dark — done by hand to avoid a Node dependency). Compiled `static/css/app.css` is a gitignored build artifact; regenerate it after editing the source or after pulling changes, it is not committed. `theme/` is a static-source folder only, not a registered Django app.
+Source is `theme/static_src/app.css` (Tailwind `@theme` tokens, custom design system, hand-copied Pygments `codehilite` CSS for both light/dark — done by hand to avoid a Node dependency). Compiled `static/css/app.css` **is committed** (`--minify`), so deploys need neither Node nor the Tailwind binary — rebuild and commit it in the same change as any template edit that introduces new utility classes, or the deployed site renders without them. `theme/` is a static-source folder only, not a registered Django app.
 
 No linter/formatter/type-checker is configured in this repo (no ruff/black/mypy config).
 
@@ -60,3 +61,19 @@ Three local Django apps under `INSTALLED_APPS` (`config/settings.py`): `accounts
 **Markdown pipeline** (`notebooks/markdown.py`, single `render_markdown()` entry point used by both `note_preview` and the decrypted-content render in `note_detail`): `python-markdown` (`fenced_code, tables, sane_lists, nl2br, codehilite`) piped through `nh3` (Rust HTML sanitizer) with an explicit tag/attribute allowlist. Non-obvious gotcha (documented in the module and covered by a regression test): `nh3` strips `class` by default, but `codehilite` emits `class=` for Pygments CSS hooks — `class` must stay allowlisted on `span`/`code`/`div`/`pre` or syntax highlighting silently renders unstyled after sanitization.
 
 **Frontend conventions**: `templates/base.html` is the only top-level template; per-app templates live under `<app>/templates/<app>/` (`APP_DIRS=True`). It sets `hx-headers` on `<body>` so every HTMX request auto-carries the CSRF token, and does inline dark-mode bootstrapping (`localStorage` / `prefers-color-scheme`) before paint to avoid FOUC. `notebooks/templates/notebooks/workspace.html` is the app shell; an Alpine component listens for `htmx:after-swap` to decide which of three panes (rail/notes/editor) is visible on mobile. Styling uses a custom Tailwind design-system vocabulary layered on top of raw utilities — neumorphic shadow classes (`shadow-flat`, `shadow-pressed`, `shadow-convex`), custom color tokens (`grey-1`..`grey-6`, `primary`, `secondary`, `secondary-shade-b`), and custom type-scale classes (`text-scale-0`, `text-scale-neg-1`, etc.) defined in `theme/static_src/app.css` — match these tokens rather than inventing ad hoc Tailwind values when adding UI.
+
+## Deployment
+
+`DEPLOY.md` is the operator guide (Debian VPS, gunicorn behind nginx, SQLite);
+sample configs live in `deploy/` (`gunicorn.conf.py`, `systemd/*.service|socket`,
+`nginx/*.conf`). Two things there constrain how code is written:
+
+- **SQLite runs in WAL mode** (`DATABASES['default']['OPTIONS']` in settings, with
+  `transaction_mode='IMMEDIATE'` and a 20s `timeout`). The reasoning is in the
+  comment at that setting — every request reads the DB-backed session, and the
+  editor writes every 1.5s while preview reads every 400ms.
+- **`templates/500.html` is deliberately standalone** — no `{% extends %}`, no
+  template tags, inline styles. Django renders it with an empty context and no
+  request, so anything depending on `base.html` or a context processor can fail
+  exactly when it is most needed. `templates/404.html` has no such constraint and
+  does extend `base.html`.

@@ -1,0 +1,426 @@
+# Deploying Notebooks
+
+Target: a **Debian** VPS running the app under **gunicorn**, behind **nginx**
+terminating TLS, with **SQLite** on local disk.
+
+Worked example throughout:
+
+| Thing | Value used below |
+| --- | --- |
+| Domain | `notes.masayashida.com` |
+| Install path | `/home/masaya/web/notebooks` |
+| Service user | `masaya` |
+| nginx user | `www-data` (Debian default) |
+
+Substitute your own values. Sample config files live in [`deploy/`](deploy/)
+and are referenced at each step.
+
+> **Two keys, two different consequences.** `DJANGO_SECRET_KEY` can be rotated
+> freely — it only invalidates sessions. `NOTES_KEK` is the master key for note
+> encryption: **lose it and every note is permanently unreadable**, and
+> changing it incorrectly destroys all of them. See
+> [Rotating the encryption key](#rotating-the-encryption-key) before you touch it.
+
+---
+
+## 1. Server prerequisites
+
+```bash
+sudo apt update
+sudo apt install -y nginx git curl
+```
+
+### Python
+
+The project requires **Python ≥ 3.12**. Debian 12 (bookworm) ships 3.11, so the
+system interpreter is too old and `uv sync` will refuse to build the
+environment. Rather than adding a third-party APT repo, let `uv` supply its own
+interpreter — this works unchanged on trixie (3.13) too.
+
+`uv` is not packaged by Debian, so install it from the official script:
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+# puts uv in ~/.local/bin -- start a new shell, or:
+source "$HOME/.local/bin/env"
+
+uv python install 3.12
+```
+
+## 2. Get the code
+
+```bash
+sudo mkdir -p /home/masaya/web
+sudo chown masaya:masaya /home/masaya/web
+
+git clone <your-repo-url> /home/masaya/web/notebooks
+cd /home/masaya/web/notebooks
+uv sync --frozen
+```
+
+`--frozen` installs exactly what `uv.lock` pins and fails if the lockfile is
+out of date, so a deploy can never silently resolve different versions than you
+tested.
+
+### Let nginx reach the static files
+
+The install path is under `/home`, and nginx must be able to traverse every
+directory above `staticfiles/` to serve it. Debian's default home permissions
+vary by release and by how the account was created, so **check rather than
+assume**:
+
+```bash
+ls -ld /home/masaya /home/masaya/web
+```
+
+If either lacks the final `x` for "other" (i.e. is not `drwxr-xr-x` or
+similar):
+
+```bash
+chmod o+x /home/masaya /home/masaya/web
+```
+
+This is the single most common cause of a working site that serves every page
+unstyled with `403` on `/static/…`.
+
+## 3. Configure `.env`
+
+```bash
+cp .env.example .env
+chmod 600 .env
+```
+
+Generate the two keys:
+
+```bash
+# DJANGO_SECRET_KEY
+uv run python -c "from django.core.management.utils import get_random_secret_key as g; print(g())"
+
+# NOTES_KEK
+uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+Minimum production set:
+
+```ini
+DEBUG=False
+DJANGO_SECRET_KEY=<generated above>
+NOTES_KEK=<generated above>
+ALLOWED_HOSTS=notes.masayashida.com
+CSRF_TRUSTED_ORIGINS=https://notes.masayashida.com
+ACCOUNT_SIGNUP_ENABLED=False
+ADMIN_URL=admin/
+SECURE_HSTS_SECONDS=0
+```
+
+**Back up `NOTES_KEK` somewhere separate from the database now.** A database
+backup without this key is unreadable ciphertext.
+
+On `ADMIN_URL`: setting it to something unguessable (`ADMIN_URL=manage-a8f3c1/`)
+is obscurity, not security — Django's auth is still what protects the admin —
+but it removes essentially all drive-by bot probing from your logs.
+
+## 4. Database and static files
+
+```bash
+uv run manage.py migrate
+uv run manage.py createsuperuser
+uv run manage.py collectstatic --noinput
+```
+
+`collectstatic` reporting *"2 skipped due to conflict"* is expected:
+django-unfold deliberately overrides two Django admin JavaScript files.
+
+Confirm the deploy checklist is clean:
+
+```bash
+uv run manage.py check --deploy
+```
+
+This should print `System check identified no issues`. If it warns about
+`SECRET_KEY`, `DEBUG`, or cookies, `.env` is not being read — check that it
+sits next to `manage.py` and that `DEBUG=False`.
+
+### Where the CSS comes from
+
+`static/css/app.css` is **committed to the repository**, so the server needs
+neither Node nor the ~111 MB Tailwind binary. Build it on your development
+machine and commit the result *before* deploying:
+
+```bash
+./tailwindcss -i theme/static_src/app.css -o static/css/app.css --minify
+git commit -am "Rebuild CSS"
+```
+
+If you change a template and forget this step, the deployed site renders
+without the new styles.
+
+## 5. gunicorn under systemd
+
+Two units. The **socket** unit is the one you enable — systemd creates the unix
+socket, owns it, and hands it to gunicorn. That is what lets the socket be
+owned by `masaya` but group-readable by `www-data`, without adding either user
+to the other's group.
+
+```bash
+sudo cp deploy/systemd/notebooks.socket /etc/systemd/system/
+sudo cp deploy/systemd/notebooks.service /etc/systemd/system/
+```
+
+Edit both if your user or paths differ. Then:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now notebooks.socket
+sudo systemctl status notebooks.socket
+```
+
+The service starts on the first request to the socket. Force it and check:
+
+```bash
+curl --unix-socket /run/notebooks/gunicorn.sock http://localhost/accounts/login/ -I
+sudo systemctl status notebooks
+journalctl -u notebooks -n 50
+```
+
+A `302` or `200` here means the application layer is working, and anything
+still broken afterwards is nginx.
+
+## 6. nginx
+
+Certbot needs a working port-80 vhost before the certificate exists, and the
+sample file references certificate paths that are not yet present. So install
+it in two passes.
+
+**First** — copy the sample and comment out the entire `server { listen 443 …}`
+block:
+
+```bash
+sudo cp deploy/nginx/notes.masayashida.com.conf \
+        /etc/nginx/sites-available/notes.masayashida.com
+sudo ln -s ../sites-available/notes.masayashida.com \
+           /etc/nginx/sites-enabled/
+sudo rm -f /etc/nginx/sites-enabled/default
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+**Then** get the certificate:
+
+```bash
+sudo apt install -y certbot python3-certbot-nginx
+sudo certbot --nginx -d notes.masayashida.com
+```
+
+**Finally** uncomment the TLS block, then `sudo nginx -t && sudo systemctl
+reload nginx`.
+
+Certbot installs a systemd timer for renewal. Verify it:
+
+```bash
+sudo systemctl list-timers | grep certbot
+sudo certbot renew --dry-run
+```
+
+## 7. Turn on HSTS — last, and only once TLS works
+
+HSTS is deliberately off (`SECURE_HSTS_SECONDS=0`) until this point. Browsers
+cache the directive for its **full duration**, so publishing it with a broken
+or mis-issued certificate locks visitors out of the domain for that long, with
+no way to override from the server side.
+
+Load `https://notes.masayashida.com` and confirm the certificate is valid.
+Only then:
+
+```ini
+SECURE_HSTS_SECONDS=31536000
+SECURE_HSTS_INCLUDE_SUBDOMAINS=True
+SECURE_HSTS_PRELOAD=True
+```
+
+```bash
+sudo systemctl restart notebooks
+```
+
+Start with a short duration (`3600`) if you want a cautious first pass.
+
+---
+
+## Search engine and AI crawler exclusion
+
+Three layers, all shipped:
+
+| Layer | Where |
+| --- | --- |
+| `robots.txt` with a named AI-crawler denylist | `templates/robots.txt`, served at `/robots.txt` |
+| `<meta name="robots" content="noindex, …">` | `templates/base.html` |
+| `X-Robots-Tag` response header | nginx, on every response |
+
+Verify after deploying:
+
+```bash
+curl -s https://notes.masayashida.com/robots.txt | head
+curl -sI https://notes.masayashida.com/accounts/login/ | grep -i x-robots-tag
+```
+
+**What this does and does not do.** Every note is behind `@login_required` and
+encrypted at rest, so no crawler can reach note *content* regardless of these
+settings — authentication is the actual control. What the three layers above
+protect is the publicly reachable surface: the sign-in and registration pages.
+They are advisory: compliant crawlers honour them, and anything ignoring
+`robots.txt` was never going to get past the login anyway.
+
+The AI crawlers are named individually rather than relying on `User-agent: *`
+because several have historically treated a wildcard block as not applying to
+them.
+
+---
+
+## Operations
+
+### Updating
+
+```bash
+cd /home/masaya/web/notebooks
+git pull
+uv sync --frozen
+uv run manage.py migrate
+uv run manage.py collectstatic --noinput
+sudo systemctl restart notebooks
+```
+
+### Backups
+
+The database holds every note as ciphertext. **A backup is only useful
+alongside a copy of `NOTES_KEK`** — store the key separately, not in the same
+archive.
+
+Do **not** back up by copying `db.sqlite3` with `cp`. The database runs in WAL
+mode, so recent commits may live in the `-wal` sidecar and a plain file copy
+can capture a torn state. Use SQLite's own online backup, which is safe against
+a running server:
+
+```bash
+sudo apt install -y sqlite3        # not installed by default on Debian
+mkdir -p /home/masaya/backups
+
+sqlite3 /home/masaya/web/notebooks/db.sqlite3 \
+  "VACUUM INTO '/home/masaya/backups/notebooks-$(date +%F).sqlite3'"
+```
+
+`VACUUM INTO` writes a single consistent file with the WAL contents already
+folded in, while the server keeps running.
+
+To restore: stop the service, move the backup into place as `db.sqlite3`,
+delete any stale `-wal`/`-shm` files, start the service.
+
+### Rotating the encryption key
+
+**Order matters and is not reversible.** The command needs the *old* key to
+unwrap existing keys, so it must run *before* `.env` changes.
+
+```bash
+# 1. Generate the new key
+uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+
+# 2. Back up the database first (see above)
+
+# 3. Re-wrap every user's key, with .env still holding the OLD key
+uv run manage.py rotate_kek '<new key>'
+
+# 4. Only now edit NOTES_KEK in .env to the new value
+# 5. Restart
+sudo systemctl restart notebooks
+```
+
+The command runs in a single transaction and aborts without changing anything
+if any key fails to unwrap. Editing `.env` first makes every wrapped key
+permanently unreadable.
+
+Note content itself is never re-encrypted — only the per-user keys are
+re-wrapped — so this is fast regardless of how many notes exist.
+
+### Logs
+
+Application and gunicorn logs go to the journal; nginx keeps its own files.
+
+```bash
+journalctl -u notebooks -f
+journalctl -u notebooks -p err --since today
+sudo tail -f /var/log/nginx/notebooks.error.log
+```
+
+### Adding users
+
+Self-registration is off by default. Create accounts with:
+
+```bash
+uv run manage.py createsuperuser
+```
+
+or through the admin. Each new user automatically gets their own encryption key
+via a `post_save` signal — nothing extra to do.
+
+To open public registration instead, set `ACCOUNT_SIGNUP_ENABLED=True` and
+restart.
+
+There is no password-reset flow (no mail is configured). To reset a password:
+
+```bash
+uv run manage.py changepassword <username>
+```
+
+---
+
+## Troubleshooting
+
+**Redirect loop / `ERR_TOO_MANY_REDIRECTS`**
+nginx is missing `proxy_set_header X-Forwarded-Proto $scheme;`. Django's
+`SECURE_PROXY_SSL_HEADER` reads that header to decide a request arrived over
+HTTPS; without it `SECURE_SSL_REDIRECT` redirects forever. The two settings are
+a matched pair.
+
+**502 Bad Gateway**
+The socket exists but nothing is serving it, or nginx cannot open it.
+
+```bash
+sudo systemctl status notebooks
+journalctl -u notebooks -n 50
+ls -l /run/notebooks/gunicorn.sock     # expect  srw-rw---- masaya www-data
+```
+
+If the service fails at startup with a mount or namespace error, check the
+`ReadWritePaths=` line in the unit actually matches your install path —
+`ProtectSystem=strict` makes everything else read-only.
+
+**Pages load but are completely unstyled, `403` on `/static/…`**
+nginx cannot traverse into the home directory. See
+[step 2](#let-nginx-reach-the-static-files).
+
+**Pages are styled, but recent design changes are missing**
+`static/css/app.css` was not rebuilt and committed before deploying.
+
+**`DisallowedHost` in the logs**
+Add the domain to `ALLOWED_HOSTS` in `.env` and restart.
+
+**CSRF failures on login or save**
+`CSRF_TRUSTED_ORIGINS` must include the scheme:
+`https://notes.masayashida.com`, not the bare hostname.
+
+**`django.core.exceptions.ImproperlyConfigured` at startup**
+A required variable is missing from `.env`. `NOTES_KEK` is required always;
+`DJANGO_SECRET_KEY` is required whenever `DEBUG=False`. Both refuse to fall
+back to a default on purpose.
+
+**`database is locked`**
+Should not occur — SQLite runs in WAL mode with a 20s timeout. If it does, the
+database is probably on a network filesystem (WAL needs local disk), or the
+directory is not writable by the service user (WAL needs to create `-wal` and
+`-shm` sidecars *next to* the database, so write access to the file alone is
+not enough).
+
+---
+
+<sub>Deploying to a SELinux host (Fedora/RHEL) instead? The steps above are
+otherwise the same, but you will additionally need to label `staticfiles/` with
+`httpd_sys_content_t` and set the `httpd_can_network_connect` boolean. Not
+covered here.</sub>

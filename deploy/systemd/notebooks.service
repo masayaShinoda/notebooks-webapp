@@ -1,0 +1,56 @@
+# Install to /etc/systemd/system/notebooks.service
+#
+# Substitute `masaya` and /home/masaya/web/notebooks throughout if your service
+# user or install path differ. Enable the SOCKET, not this unit:
+#   systemctl enable --now notebooks.socket
+
+[Unit]
+Description=Notebooks (Django) via gunicorn
+Requires=notebooks.socket
+After=network-online.target notebooks.socket
+Wants=network-online.target
+
+[Service]
+# gunicorn supports sd_notify, so systemd waits for workers to be up before
+# reporting the service as started.
+Type=notify
+User=masaya
+Group=masaya
+WorkingDirectory=/home/masaya/web/notebooks
+
+# Creates /run/notebooks and removes it on stop, so the directory the socket
+# lives in is present and correctly owned on every boot.
+RuntimeDirectory=notebooks
+RuntimeDirectoryMode=0755
+
+# The venv binary directly, rather than `uv run`: uv is a deploy-time tool, and
+# keeping it out of the runtime path means no cache writes, no lockfile
+# revalidation, and one less thing between systemd and the process.
+#
+# No --bind -- the listening socket is inherited from notebooks.socket.
+ExecStart=/home/masaya/web/notebooks/.venv/bin/gunicorn \
+    --config deploy/gunicorn.conf.py \
+    config.wsgi:application
+
+ExecReload=/bin/kill -s HUP $MAINPID
+Restart=on-failure
+RestartSec=5s
+
+# --- Sandboxing ------------------------------------------------------------
+# ProtectSystem=strict mounts the whole filesystem read-only, so every path the
+# app writes to must be listed explicitly. Here that is only the SQLite
+# database's DIRECTORY -- the directory, not just the file, because WAL mode
+# creates `-wal` and `-shm` sidecars alongside it.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/home/masaya/web/notebooks
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target
