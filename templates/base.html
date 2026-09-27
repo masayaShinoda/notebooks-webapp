@@ -41,6 +41,15 @@
   </script>
   <link rel="icon" type="image/svg+xml" href="{% static 'img/logo.svg' %}">
   <link rel="stylesheet" href="{% vstatic 'css/app.css' %}">
+  {% comment %}
+  Back/Forward always does a real page load. htmx's history cache snapshots the
+  DOM with Alpine's :class output baked in (e.g. `hidden lg:block`); on restore
+  Alpine re-inits from the *original* page's x-data and only adds classes, so
+  the panes end up both `hidden` and `block` -- a blank workspace. A cache miss
+  is no better without refreshOnHistoryMiss: the restore GET carries
+  HX-Request, so the views would answer with a bare fragment.
+  {% endcomment %}
+  <meta name="htmx-config" content='{"historyCacheSize":0,"refreshOnHistoryMiss":true}'>
   <script src="{% vstatic 'js/htmx.min.js' %}"></script>
   <script src="{% vstatic 'js/offline-notes.js' %}" defer></script>
   <script src="{% vstatic 'js/alpine.min.js' %}" defer></script>

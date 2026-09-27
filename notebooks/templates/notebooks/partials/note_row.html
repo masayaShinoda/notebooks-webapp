@@ -1,11 +1,11 @@
 <a id="note-row-{{ note.id }}" {% if oob %}hx-swap-oob="true"{% endif %} href="{% url 'notebooks:note_detail' note.notebook_id note.id %}"
    hx-get="{% url 'notebooks:note_detail' note.notebook_id note.id %}" hx-target="#editor-pane" hx-push-url="true"
    {% if active_note.id == note.id %}aria-current="page"{% endif %}
-   class="block rounded-xl px-3 py-2.5 transition-shadow max-xl:flex max-xl:items-center max-xl:gap-2 max-xl:rounded-none max-xl:px-1 max-xl:py-3 max-xl:min-h-[3.25rem] max-xl:border-b max-xl:border-grey-2 {% if active_note.id == note.id %}shadow-pressed max-xl:shadow-none max-xl:bg-grey-2{% else %}hover:shadow-convex active:shadow-pressed max-xl:hover:shadow-none max-xl:active:shadow-none{% endif %}">
-  <span class="block min-w-0 max-xl:flex-1">
+   class="block rounded-xl px-3 py-2.5 transition-shadow max-lg:flex max-lg:items-center max-lg:gap-2 max-lg:rounded-none max-lg:px-1 max-lg:py-3 max-lg:min-h-[3.25rem] max-lg:border-b max-lg:border-grey-2 {% if active_note.id == note.id %}shadow-pressed max-lg:shadow-none max-lg:bg-grey-2{% else %}hover:shadow-convex active:shadow-pressed max-lg:hover:shadow-none max-lg:active:shadow-none{% endif %}">
+  <span class="block min-w-0 max-lg:flex-1">
     <span class="block text-scale-0 truncate">{{ note.title }}</span>
     <span class="block text-scale-neg-2 text-grey-5 mt-0.5">{{ note.updated_at|timesince }} ago</span>
   </span>
   {# Drill-down affordance: on mobile this row navigates to another screen. #}
-  <svg viewBox="0 0 24 24" fill="currentColor" class="xl:hidden w-4 h-4 shrink-0 text-grey-4" aria-hidden="true"><path d="M13.1717 12.0007L8.22192 7.05093L9.63614 5.63672L16.0001 12.0007L9.63614 18.3646L8.22192 16.9504L13.1717 12.0007Z"/></svg>
+  <svg viewBox="0 0 24 24" fill="currentColor" class="lg:hidden w-4 h-4 shrink-0 text-grey-4" aria-hidden="true"><path d="M13.1717 12.0007L8.22192 7.05093L9.63614 5.63672L16.0001 12.0007L9.63614 18.3646L8.22192 16.9504L13.1717 12.0007Z"/></svg>
 </a>
