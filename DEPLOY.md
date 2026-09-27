@@ -11,9 +11,14 @@ Worked example throughout:
 | Install path | `/home/masaya/web/notebooks` |
 | Service user | `masaya` |
 | nginx user | `www-data` (Debian default) |
+| OS | Debian 12 (bookworm), nginx 1.22 |
+| nginx | shared with other sites — only this app's vhost is added |
+| Admin path | `/siteadmin/` |
 
 Substitute your own values. Sample config files live in [`deploy/`](deploy/)
-and are referenced at each step.
+and are referenced at each step. They stay generic in the repo: server-specific
+changes (worker count, nginx version syntax) are made **only in the copies
+under `/etc`**, so the checkout stays clean and `git pull` never conflicts.
 
 > **Two keys, two different consequences.** `DJANGO_SECRET_KEY` can be rotated
 > freely — it only invalidates sessions. `NOTES_KEK` is the master key for note
@@ -90,41 +95,69 @@ cp .env.example .env
 chmod 600 .env
 ```
 
-Generate the two keys:
+Generate a fresh `DJANGO_SECRET_KEY`:
 
 ```bash
-# DJANGO_SECRET_KEY
 uv run python -c "from django.core.management.utils import get_random_secret_key as g; print(g())"
-
-# NOTES_KEK
-uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
+
+`NOTES_KEK` depends on where the database comes from:
+
+- **Bringing an existing database** (see [step 4](#bringing-an-existing-database)):
+  **do not generate a new key.** Copy `NOTES_KEK` verbatim from the `.env` of
+  the machine that database came from. Every note in it is wrapped by that key;
+  a different one makes all of them unreadable.
+- **Starting empty:** generate one:
+
+  ```bash
+  uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+  ```
 
 Minimum production set:
 
 ```ini
 DEBUG=False
 DJANGO_SECRET_KEY=<generated above>
-NOTES_KEK=<generated above>
+NOTES_KEK=<copied from the source .env, or generated above>
 ALLOWED_HOSTS=notes.masayashida.com
 CSRF_TRUSTED_ORIGINS=https://notes.masayashida.com
 ACCOUNT_SIGNUP_ENABLED=False
-ADMIN_URL=admin/
+ADMIN_URL=siteadmin/
 SECURE_HSTS_SECONDS=0
 ```
 
 **Back up `NOTES_KEK` somewhere separate from the database now.** A database
 backup without this key is unreadable ciphertext.
 
-On `ADMIN_URL`: setting it to something unguessable (`ADMIN_URL=manage-a8f3c1/`)
-is obscurity, not security — Django's auth is still what protects the admin —
-but it removes essentially all drive-by bot probing from your logs.
+On `ADMIN_URL`: it must end with a slash. Moving it off `admin/` is obscurity,
+not security — Django's auth is still what protects the admin — but it removes
+essentially all drive-by bot probing from your logs.
 
 ## 4. Database and static files
 
+### Bringing an existing database
+
+Skip this if starting empty. Otherwise copy the database in **before**
+`migrate`:
+
+1. On the source machine, stop `runserver` (or whatever has the database
+   open). A clean shutdown folds the WAL back into the main file.
+2. Confirm there is no `db.sqlite3-wal` next to it. If there is, something
+   still has the database open — a plain copy would miss those commits.
+3. Copy only `db.sqlite3` (never `-wal`/`-shm`) into the checkout:
+
+   ```bash
+   scp db.sqlite3 masaya@<vps>:/home/masaya/web/notebooks/
+   ```
+
+The file must end up owned by `masaya`. Its user accounts come with it, so
+skip `createsuperuser` below.
+
+### Migrate and collect static
+
 ```bash
 uv run manage.py migrate
-uv run manage.py createsuperuser
+uv run manage.py createsuperuser          # starting empty only
 uv run manage.py collectstatic --noinput
 ```
 
@@ -167,7 +200,24 @@ sudo cp deploy/systemd/notebooks.socket /etc/systemd/system/
 sudo cp deploy/systemd/notebooks.service /etc/systemd/system/
 ```
 
-Edit both if your user or paths differ. Then:
+Edit both if your user or paths differ.
+
+**Worker count.** `deploy/gunicorn.conf.py` sets `workers = 3`. To change it
+for this server without touching the repo, add a flag to `ExecStart` in
+`/etc/systemd/system/notebooks.service` — command-line flags override the
+config file:
+
+```ini
+ExecStart=/home/masaya/web/notebooks/.venv/bin/gunicorn \
+    --config deploy/gunicorn.conf.py \
+    --workers 2 \
+    config.wsgi:application
+```
+
+Budget roughly 60–100 MB per worker, and keep it low either way: every worker
+is another potential SQLite writer.
+
+Then:
 
 ```bash
 sudo systemctl daemon-reload
@@ -188,31 +238,69 @@ still broken afterwards is nginx.
 
 ## 6. nginx
 
+This nginx also serves other sites, so this step only **adds** one vhost. Do not
+remove `sites-enabled/default` or edit any other site's config.
+
 Certbot needs a working port-80 vhost before the certificate exists, and the
 sample file references certificate paths that are not yet present. So install
 it in two passes.
 
-**First** — copy the sample and comment out the entire `server { listen 443 …}`
-block:
+**First** — copy the sample:
 
 ```bash
 sudo cp deploy/nginx/notes.masayashida.com.conf \
         /etc/nginx/sites-available/notes.masayashida.com
+```
+
+Then, in that copy only:
+
+- **Comment out the entire `server { listen 443 …}` block** for now.
+- **Debian 12 only:** its nginx (1.22) predates the `http2 on;` directive
+  (1.25.1+) and `nginx -t` rejects it. Delete that line and put `http2` on the
+  listen lines instead. Check with `nginx -v`; Debian 13 (1.26) needs no change.
+
+  ```nginx
+  listen 443 ssl http2;
+  listen [::]:443 ssl http2;
+  ```
+
+The sample declares `upstream notebooks_app`; upstream names are global across
+every vhost, so make sure no other site already uses it (this should print
+nothing before the symlink exists):
+
+```bash
+grep -r notebooks_app /etc/nginx/sites-enabled/ /etc/nginx/conf.d/
+```
+
+Enable it:
+
+```bash
 sudo ln -s ../sites-available/notes.masayashida.com \
            /etc/nginx/sites-enabled/
-sudo rm -f /etc/nginx/sites-enabled/default
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-**Then** get the certificate:
+A failed `nginx -t` blocks only the reload — the other sites keep serving on
+the previous config.
+
+**Then** get the certificate. Use `certonly` so certbot obtains the certificate
+without rewriting the hand-written vhost (plain `certbot --nginx` edits it):
 
 ```bash
-sudo apt install -y certbot python3-certbot-nginx
-sudo certbot --nginx -d notes.masayashida.com
+sudo apt install -y certbot python3-certbot-nginx   # skip if already installed
+sudo certbot certonly --nginx -d notes.masayashida.com
 ```
 
-**Finally** uncomment the TLS block, then `sudo nginx -t && sudo systemctl
-reload nginx`.
+**Finally** check that the two certbot-managed files the TLS block includes
+exist (they will if other sites on this server already use certbot's nginx
+plugin):
+
+```bash
+ls /etc/letsencrypt/options-ssl-nginx.conf /etc/letsencrypt/ssl-dhparams.pem
+```
+
+Then uncomment the TLS block, and `sudo nginx -t && sudo systemctl reload
+nginx`.
 
 Certbot installs a systemd timer for renewal. Verify it:
 
@@ -233,8 +321,6 @@ Only then:
 
 ```ini
 SECURE_HSTS_SECONDS=31536000
-SECURE_HSTS_INCLUDE_SUBDOMAINS=True
-SECURE_HSTS_PRELOAD=True
 ```
 
 ```bash
@@ -242,6 +328,9 @@ sudo systemctl restart notebooks
 ```
 
 Start with a short duration (`3600`) if you want a cautious first pass.
+`SECURE_HSTS_INCLUDE_SUBDOMAINS` and `SECURE_HSTS_PRELOAD` are left unset: on a
+subdomain like `notes.` they add nothing useful, and preload only applies to an
+apex domain.
 
 ---
 
@@ -287,6 +376,12 @@ uv run manage.py migrate
 uv run manage.py collectstatic --noinput
 sudo systemctl restart notebooks
 ```
+
+The installed copies under `/etc/systemd/system/` and
+`/etc/nginx/sites-available/` are **not** updated by `git pull`. If a commit
+changes anything in `deploy/`, diff it against the installed copy and merge by
+hand, keeping the server-specific edits (`--workers`, the `http2` listen
+syntax). After changing a unit file, `sudo systemctl daemon-reload`.
 
 ### Backups
 
