@@ -1,5 +1,7 @@
 import json
+import logging
 
+from cryptography.fernet import InvalidToken
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -10,6 +12,8 @@ from django.views.decorators.http import require_POST
 from .forms import NotebookForm, NoteForm
 from .markdown import render_markdown
 from .models import Note, Notebook
+
+logger = logging.getLogger(__name__)
 
 
 def _is_htmx(request):
@@ -28,6 +32,53 @@ def _pane(response, pane):
     debounce and must never move the user off the pane they are on.
     """
     response['HX-Trigger'] = json.dumps({'pane': pane})
+    return response
+
+
+def _swappable_error(response):
+    """Mark a 4xx response as a deliberate fragment. htmx never swaps 4xx on
+    its own; static/js/app-errors.js lets these (and only these) through, so
+    a stray error page can never be swapped into a pane.
+    """
+    response['X-Swap-Error'] = 'true'
+    return response
+
+
+def htmx_not_found(request, match):
+    """Http404 raised by a notebooks view during an htmx request -- almost
+    always an item deleted in another tab or on another device. Called from
+    HtmxErrorMiddleware.process_exception.
+
+    Every lookup stays owner-scoped, and the message is the same whether the
+    item never existed or belongs to someone else, so nothing is leaked.
+    """
+    if match.url_name == 'note_preview' or not request.user.is_authenticated:
+        # Preview is a background request; the editor keeps the last render.
+        return HttpResponse(status=404)
+    if match.url_name == 'note_save':
+        # Swap only the status line: replacing the editor would throw away
+        # the text the user is still looking at.
+        body = render_to_string('notebooks/partials/save_error.html', {
+            'message': 'This note was deleted elsewhere. Copy your text to keep it.',
+        }, request=request)
+        return _swappable_error(HttpResponse(body, status=404))
+
+    notebook = None
+    if 'notebook_id' in match.kwargs:
+        notebook = Notebook.objects.filter(pk=match.kwargs['notebook_id'], owner=request.user).first()
+    context = _base_context(
+        request, active_notebook=notebook, notes=notebook.notes.all() if notebook else None,
+        gone_noun='note' if notebook and 'note_id' in match.kwargs else 'notebook',
+    )
+    body = render_to_string('notebooks/partials/note_gone.html', context, request=request)
+    body += render_to_string('notebooks/partials/oob_rail.html', context, request=request)
+    body += render_to_string('notebooks/partials/oob_notes_pane.html', context, request=request)
+    response = _pane(_swappable_error(HttpResponse(body, status=404)), 'editor')
+    response['HX-Retarget'] = '#editor-pane'
+    response['HX-Reswap'] = 'innerHTML'
+    response['HX-Push-Url'] = (
+        reverse('notebooks:notebook_detail', args=[notebook.id]) if notebook else reverse('notebooks:workspace')
+    )
     return response
 
 
@@ -95,13 +146,25 @@ def _note_detail_response(request, notebook, note, push_url=False):
     for `note`, with the notes list kept in sync via an OOB swap (to update
     which row is highlighted as active) for HTMX requests.
     """
-    form, content = _note_form_for(notebook, note)
-    context = _base_context(
-        request, active_notebook=notebook, notes=notebook.notes.all(),
-        active_note=note, note_form=form, preview_html=render_markdown(content),
-    )
+    try:
+        form, content = _note_form_for(notebook, note)
+    except InvalidToken:
+        # Never fall through to the editor: its autosave would overwrite the
+        # ciphertext with an empty body, destroying data that may still be
+        # recoverable with the right key (e.g. after a botched rotate_kek).
+        logger.exception('Could not decrypt note %s (owner %s)', note.pk, request.user.pk)
+        context = _base_context(
+            request, active_notebook=notebook, notes=notebook.notes.all(),
+            active_note=note, undecryptable=True,
+        )
+    else:
+        context = _base_context(
+            request, active_notebook=notebook, notes=notebook.notes.all(),
+            active_note=note, note_form=form, preview_html=render_markdown(content),
+        )
     if _is_htmx(request):
-        body = render_to_string('notebooks/partials/note_editor.html', context, request=request)
+        editor = 'note_undecryptable.html' if context.get('undecryptable') else 'note_editor.html'
+        body = render_to_string(f'notebooks/partials/{editor}', context, request=request)
         body += render_to_string('notebooks/partials/oob_notes_pane.html', context, request=request)
         response = _pane(HttpResponse(body), 'editor')
         if push_url:
@@ -196,10 +259,16 @@ def note_save(request, notebook_id, note_id):
     notebook = get_object_or_404(Notebook, pk=notebook_id, owner=request.user)
     note = get_object_or_404(Note, pk=note_id, notebook=notebook)
     form = NoteForm(request.POST)
-    if form.is_valid():
-        note.title = form.cleaned_data['title'] or 'Untitled note'
-        note.set_content(form.cleaned_data['body'])
-        note.save()
+    if not form.is_valid():
+        # 422, not the usual "Saved" -- a rejected save must never look like
+        # a successful one (the client would clear its local draft).
+        error = next(iter(form.errors.values()))[0]
+        body = render_to_string('notebooks/partials/save_error.html', {'message': error}, request=request)
+        return _swappable_error(HttpResponse(body, status=422))
+
+    note.title = form.cleaned_data['title'] or 'Untitled note'
+    note.set_content(form.cleaned_data['body'])
+    note.save()
 
     if _is_htmx(request):
         # Precise single-row OOB update -- never re-renders (or decrypts)

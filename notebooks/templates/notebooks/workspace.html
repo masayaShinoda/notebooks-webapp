@@ -89,7 +89,9 @@ swap -> #editor-pane, OOB -> #notes-pane) would land on the notes list.
       </section>
       <section id="editor-pane" :class="mobilePane === 'editor' ? 'block' : 'hidden lg:block'"
                class="min-h-0 overflow-y-auto overscroll-contain rounded-2xl bg-grey-1 dark:bg-grey-1 shadow-flat p-6 border border-grey-2 max-lg:rounded-none max-lg:shadow-none max-lg:border-0 max-lg:px-4 max-lg:py-3 max-lg:pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)]">
-        {% if active_note %}
+        {% if undecryptable %}
+          {% include "notebooks/partials/note_undecryptable.html" %}
+        {% elif active_note %}
           {% include "notebooks/partials/note_editor.html" %}
         {% else %}
           {% include "notebooks/partials/editor_empty.html" %}

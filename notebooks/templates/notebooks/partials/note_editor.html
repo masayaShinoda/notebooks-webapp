@@ -10,9 +10,16 @@ toolbar above the form needs to read it, and Alpine scope follows DOM ancestry.
       bar is for state only knowable here (saved / unsaved / offline).
       {% endcomment %}
       <span class="max-lg:hidden">Updated {{ active_note.updated_at|timesince }} ago</span>
-      <span id="save-status" class="ml-2 text-interactive max-lg:ml-0"></span>
-      <span x-show="$store.offline.value" x-cloak x-transition.opacity.duration.150ms class="lg:hidden text-warning">Offline — saved locally</span>
-      <span x-show="!$store.offline.value && dirty" x-cloak x-transition.opacity.duration.150ms class="lg:hidden">Unsaved</span>
+      {% comment %}
+      :class, not x-show: #save-status is an hx-target, and an element that is
+      both silently fails to hide after a swap. The last "Saved" stamp is
+      hidden on phones while a save problem is showing, to make room for it.
+      {% endcomment %}
+      <span id="save-status" class="ml-2 text-interactive max-lg:ml-0" :class="$store.app.saveIssue && 'max-lg:hidden'"></span>
+      <span x-show="$store.app.saveIssue" x-cloak x-transition.opacity.duration.150ms class="lg:hidden text-warning" x-text="$store.app.saveIssueShort"></span>
+      <button type="button" x-show="$store.app.saveRetryable" x-cloak @click="notebooksRetrySave()"
+              class="lg:hidden ml-1 -my-2 py-2 font-medium text-interactive underline">Retry</button>
+      <span x-show="!$store.app.saveIssue && !$store.app.saveError && dirty" x-cloak x-transition.opacity.duration.150ms class="lg:hidden">Unsaved</span>
     </p>
     <div class="flex items-center gap-3 shrink-0">
       {% comment %}
@@ -41,8 +48,14 @@ toolbar above the form needs to read it, and Alpine scope follows DOM ancestry.
     </div>
   </div>
 
+  {% comment %}
+  data-background: autosave and live preview fire while typing, so their
+  failures never toast or show the progress bar -- the status lines here
+  report them instead (static/js/app-errors.js, offline-notes.js).
+  {% endcomment %}
   <form
     id="note-editor-form"
+    data-background
     data-notebook-id="{{ active_notebook.id }}"
     data-note-id="{{ active_note.id }}"
     data-updated-at="{{ active_note.updated_at|date:'c' }}"
@@ -63,7 +76,7 @@ toolbar above the form needs to read it, and Alpine scope follows DOM ancestry.
         {{ note_form.body }}
       </div>
       <div x-show="previewing" x-cloak class="flex-1 min-h-0 flex flex-col gap-2">
-        <p x-show="$store.offline.value" x-cloak x-transition.opacity.duration.150ms class="text-scale-neg-1 text-warning">Offline — preview paused, showing last update</p>
+        <p x-show="$store.app.offline" x-cloak x-transition.opacity.duration.150ms class="text-scale-neg-1 text-warning">Offline — preview paused, showing last update</p>
         <div id="preview-pane" class="markdown-body flex-1 min-h-0 rounded-xl shadow-flat p-4 overflow-y-auto max-lg:rounded-none max-lg:shadow-none max-lg:p-0">{{ preview_html|safe }}</div>
       </div>
     </div>
@@ -72,8 +85,10 @@ toolbar above the form needs to read it, and Alpine scope follows DOM ancestry.
               class="rounded-4xl bg-secondary text-white px-5 py-2 font-medium shadow-flat hover:shadow-convex active:shadow-pressed transition-shadow">
         Save
       </button>
-      <span x-show="$store.offline.value" x-cloak x-transition.opacity.duration.150ms class="text-scale-neg-1 text-warning">Offline — saved locally, will sync automatically</span>
-      <span x-show="!$store.offline.value && dirty" x-cloak x-transition.opacity.duration.150ms class="text-scale-neg-1 text-grey-5">Unsaved changes</span>
+      <span x-show="$store.app.saveIssue" x-cloak x-transition.opacity.duration.150ms class="text-scale-neg-1 text-warning" x-text="$store.app.saveIssue"></span>
+      <button type="button" x-show="$store.app.saveRetryable" x-cloak @click="notebooksRetrySave()"
+              class="text-scale-neg-1 font-medium text-interactive underline">Retry now</button>
+      <span x-show="!$store.app.saveIssue && !$store.app.saveError && dirty" x-cloak x-transition.opacity.duration.150ms class="text-scale-neg-1 text-grey-5">Unsaved changes</span>
     </div>
   </form>
 </div>

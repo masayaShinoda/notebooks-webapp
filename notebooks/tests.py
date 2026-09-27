@@ -144,6 +144,106 @@ class NoteEncryptionViewTests(TestCase):
         self.assertEqual(Note.objects.count(), count_before)
 
 
+class HtmxErrorHandlingTests(TestCase):
+    """Server half of the client-side failure handling in static/js/app-errors.js
+    and offline-notes.js: every failure an htmx request can hit must come back
+    as a status the client can tell apart from success.
+    """
+
+    HX = {'HTTP_HX_REQUEST': 'true'}
+
+    def setUp(self):
+        self.alice = User.objects.create_user(username='alice', password='pw')
+        self.bob = User.objects.create_user(username='bob', password='pw')
+        self.notebook = Notebook.objects.create(owner=self.alice, title='Alice notebook')
+        self.note = Note(notebook=self.notebook, title='Alice note')
+        self.note.set_content('original')
+        self.note.save()
+        self.save_url = reverse('notebooks:note_save', args=[self.notebook.id, self.note.id])
+
+    def test_expired_session_htmx_save_is_401_not_a_followed_redirect(self):
+        # A redirect would be followed by XHR into a 200 login page, and the
+        # client would clear its local draft as if the save had succeeded.
+        resp = self.client.post(self.save_url, {'title': 't', 'body': 'b'}, **self.HX)
+        self.assertEqual(resp.status_code, 401)
+
+    def test_expired_session_plain_request_still_redirects_to_login(self):
+        resp = self.client.post(self.save_url, {'title': 't', 'body': 'b'})
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn(reverse('accounts:login'), resp['Location'])
+
+    def test_rejected_save_is_422_and_does_not_write(self):
+        self.client.login(username='alice', password='pw')
+        resp = self.client.post(self.save_url, {'title': 'x' * 201, 'body': 'changed'}, **self.HX)
+        self.assertEqual(resp.status_code, 422)
+        self.assertEqual(resp['X-Swap-Error'], 'true')
+        self.assertContains(resp, 'Not saved', status_code=422)
+        self.note.refresh_from_db()
+        self.assertEqual(self.note.get_content(), 'original')
+
+    def test_saving_a_deleted_note_reports_it_without_replacing_the_editor(self):
+        self.client.login(username='alice', password='pw')
+        self.note.delete()
+        resp = self.client.post(self.save_url, {'title': 't', 'body': 'b'}, **self.HX)
+        self.assertEqual(resp.status_code, 404)
+        self.assertEqual(resp['X-Swap-Error'], 'true')
+        self.assertNotIn('HX-Retarget', resp)
+        self.assertContains(resp, 'deleted elsewhere', status_code=404)
+
+    def test_opening_a_deleted_note_shows_gone_message_and_refreshes_panes(self):
+        self.client.login(username='alice', password='pw')
+        url = reverse('notebooks:note_detail', args=[self.notebook.id, self.note.id])
+        self.note.delete()
+        resp = self.client.get(url, **self.HX)
+        self.assertEqual(resp.status_code, 404)
+        self.assertEqual(resp['X-Swap-Error'], 'true')
+        self.assertEqual(resp['HX-Retarget'], '#editor-pane')
+        self.assertEqual(resp['HX-Push-Url'], reverse('notebooks:notebook_detail', args=[self.notebook.id]))
+        self.assertContains(resp, 'This note no longer exists', status_code=404)
+        self.assertContains(resp, 'id="notes-pane" hx-swap-oob', status_code=404)
+
+    def test_opening_a_deleted_notebook_says_notebook(self):
+        self.client.login(username='alice', password='pw')
+        url = reverse('notebooks:notebook_detail', args=[self.notebook.id])
+        self.notebook.delete()
+        resp = self.client.get(url, **self.HX)
+        self.assertContains(resp, 'This notebook no longer exists', status_code=404)
+        self.assertEqual(resp['HX-Push-Url'], reverse('notebooks:workspace'))
+
+    def test_other_users_note_gets_the_same_gone_message_and_no_data(self):
+        self.client.login(username='bob', password='pw')
+        url = reverse('notebooks:note_detail', args=[self.notebook.id, self.note.id])
+        resp = self.client.get(url, **self.HX)
+        self.assertContains(resp, 'This notebook no longer exists', status_code=404)
+        self.assertNotContains(resp, 'Alice', status_code=404)
+
+    def test_preview_404_is_silent(self):
+        self.client.login(username='alice', password='pw')
+        url = reverse('notebooks:note_preview', args=[self.notebook.id, self.note.id])
+        self.notebook.delete()
+        resp = self.client.post(url, {'body': 'x'}, **self.HX)
+        self.assertEqual(resp.status_code, 404)
+        self.assertNotIn('X-Swap-Error', resp)
+
+    def test_plain_404_is_unchanged(self):
+        self.client.login(username='alice', password='pw')
+        resp = self.client.get(reverse('notebooks:note_detail', args=[self.notebook.id, 999999]))
+        self.assertEqual(resp.status_code, 404)
+        self.assertNotIn('X-Swap-Error', resp)
+
+    def test_undecryptable_note_renders_notice_without_editor(self):
+        # The editor's autosave would overwrite the (possibly recoverable)
+        # ciphertext, so it must not be rendered at all.
+        self.client.login(username='alice', password='pw')
+        Note.objects.filter(pk=self.note.pk).update(encrypted_content='not-a-fernet-token')
+        url = reverse('notebooks:note_detail', args=[self.notebook.id, self.note.id])
+        for headers in ({}, self.HX):
+            with self.assertLogs('notebooks.views', level='ERROR'):
+                resp = self.client.get(url, **headers)
+            self.assertContains(resp, "This note can't be decrypted")
+            self.assertNotContains(resp, 'note-editor-form')
+
+
 class MarkdownRenderingTests(TestCase):
     def test_basic_prose_renders(self):
         html = render_markdown('# Title\n\nSome **bold** text.')

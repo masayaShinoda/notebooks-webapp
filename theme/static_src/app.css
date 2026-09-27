@@ -248,6 +248,10 @@ html.dark {
     --clr-interactive: var(--clr-secondary-shade-b);
     --clr-danger: #f87171;
 
+    /* The light #fff3bf wash would glare on the dark surface; keep an amber
+       tint dark enough for grey-6 body text (the status banner). */
+    --clr-warning-bg: #3d2e0a;
+
     --clr-grey-1: #212429;
     --clr-grey-2: #343a40;
     --clr-grey-3: #495057;

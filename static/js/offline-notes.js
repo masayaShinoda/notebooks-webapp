@@ -62,9 +62,11 @@
   function writeDraft(noteId, draft) {
     try {
       localStorage.setItem(draftKey(noteId), JSON.stringify(draft));
+      return true;
     } catch (e) {
       // Storage full/unavailable: offline resilience degrades to
-      // in-memory-only for this tab. Nothing else to do here.
+      // in-memory-only for this tab (see the beforeunload guard below).
+      return false;
     }
   }
 
@@ -107,44 +109,85 @@
     if (bodyField && typeof draft.body === 'string') bodyField.value = draft.body;
   }
 
-  function setOffline(value) {
-    if (!window.Alpine) return;
-    var store = Alpine.store('offline');
-    if (store) store.value = value;
+  function appStore() {
+    return window.Alpine ? Alpine.store('app') : null;
   }
 
-  // --- Alpine store: registered before Alpine itself runs (this script
-  // must be loaded before alpine.min.js -- see templates/base.html), so we
-  // hook the 'alpine:init' event Alpine fires just before it processes the
-  // DOM, rather than calling Alpine.store() directly.
-  document.addEventListener('alpine:init', function () {
-    Alpine.store('offline', { value: !navigator.onLine });
-  });
+  // --- Retry with backoff after a failed save (offline, 5xx, timeout).
+  // Deliberately NOT for 401/403 (the user has to sign in or reload -- see
+  // the banner in base.html), 422 (resending the same content fails the same
+  // way) or 404 (the note is gone).
+  var RETRY_DELAYS_MS = [2000, 5000, 15000, 30000];
+  var retryAttempt = 0;
+  var retryTimer = null;
+
+  function cancelRetry() {
+    clearTimeout(retryTimer);
+    retryTimer = null;
+  }
+
+  function scheduleRetry() {
+    cancelRetry();
+    var delay = RETRY_DELAYS_MS[Math.min(retryAttempt, RETRY_DELAYS_MS.length - 1)];
+    retryAttempt++;
+    retryTimer = setTimeout(function () {
+      retryTimer = null;
+      var form = getForm();
+      if (form && window.htmx) htmx.trigger(form, 'save');
+    }, delay);
+  }
+
+  // Exposed for the editor's "Retry now" button.
+  window.notebooksRetrySave = function () {
+    cancelRetry();
+    var form = getForm();
+    if (form && window.htmx) htmx.trigger(form, 'save');
+  };
 
   // --- Draft persistence, piggybacked on the existing save cycle.
+  var storageOk = true;
+
   document.addEventListener('htmx:beforeRequest', function (evt) {
     var form = evt.detail.elt;
     if (!isSaveForm(form) || !form.dataset.noteId) return;
-    writeDraft(form.dataset.noteId, formSnapshot(form));
+    cancelRetry();
+    storageOk = writeDraft(form.dataset.noteId, formSnapshot(form));
   });
 
   document.addEventListener('htmx:afterRequest', function (evt) {
     var form = evt.detail.elt;
     if (!isSaveForm(form)) return;
+    var store = appStore();
+    var status = evt.detail.xhr ? evt.detail.xhr.status : 0;
     if (evt.detail.successful) {
       clearDraft(form.dataset.noteId);
-      setOffline(false);
+      retryAttempt = 0;
+      if (store) store.saveError = null;
+      return;
+    }
+    // Network failures (status 0) are handled by sendError/timeout below:
+    // htmx fires afterRequest first, and an aborted request needs nothing.
+    if (!store || status === 0) return;
+    if (status === 401 || status === 403) {
+      store.saveError = null; // the banner explains it
+    } else if (status === 422) {
+      store.saveError = 'rejected';
+    } else if (status === 404) {
+      store.saveError = 'gone';
     } else {
-      // Covers both a true network failure and a transient server error --
-      // either way, retrying via the same reconnect path is harmless.
-      setOffline(true);
+      store.saveError = 'server';
+      scheduleRetry();
     }
   });
 
-  document.addEventListener('htmx:sendError', function (evt) {
+  function onNetworkFailure(evt) {
     if (!isSaveForm(evt.detail.elt)) return;
-    setOffline(true);
-  });
+    var store = appStore();
+    if (store) store.saveError = null; // app-errors.js sets `offline`
+    scheduleRetry();
+  }
+  document.addEventListener('htmx:sendError', onNetworkFailure);
+  document.addEventListener('htmx:timeout', onNetworkFailure);
 
   // Cheap extra flush: a tab can close mid-debounce (typed, then closed
   // within the 1.5s window) before any htmx:beforeRequest fires.
@@ -153,15 +196,25 @@
     if (form && form.dataset.noteId) writeDraft(form.dataset.noteId, formSnapshot(form));
   });
 
-  // --- Resync on reconnect.
-  window.addEventListener('online', function () {
-    setOffline(false);
+  // Normally a draft in localStorage makes leaving safe. Only when storage
+  // is unavailable (private mode, quota full) would unsaved text be lost, so
+  // only then ask the browser to confirm.
+  window.addEventListener('beforeunload', function (evt) {
     var form = getForm();
-    if (form && window.htmx) htmx.trigger(form, 'save');
+    if (!form || storageOk || !window.Alpine) return;
+    var scope = Alpine.$data(form);
+    if (scope && scope.dirty) {
+      evt.preventDefault();
+      evt.returnValue = '';
+    }
   });
 
-  window.addEventListener('offline', function () {
-    setOffline(true);
+  // --- Resync on reconnect.
+  window.addEventListener('online', function () {
+    cancelRetry();
+    retryAttempt = 0;
+    var form = getForm();
+    if (form && window.htmx) htmx.trigger(form, 'save');
   });
 
   // --- Orphaned-draft recovery: the tab/browser closed while offline and
@@ -179,7 +232,7 @@
       if (scope) scope.dirty = true;
     }
     // If online, this syncs right away; if not, it fails the same way any
-    // other save does and waits for the 'online' listener above.
+    // other save does and is retried with backoff.
     if (window.htmx) htmx.trigger(form, 'save');
   }
 
@@ -191,6 +244,12 @@
     // #preview-pane), which would otherwise re-trigger recovery (and thus
     // another `save`) after every autosave tick while offline.
     if (evt.detail.target && evt.detail.target.id === 'editor-pane') {
+      // A different note (or none) is open now: the old one's save state
+      // and pending retry no longer apply.
+      cancelRetry();
+      retryAttempt = 0;
+      var store = appStore();
+      if (store) store.saveError = null;
       recoverDraftForOpenNote();
     }
   });
