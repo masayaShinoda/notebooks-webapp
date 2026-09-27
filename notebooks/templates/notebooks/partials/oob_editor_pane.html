@@ -1,0 +1,9 @@
+<section id="editor-pane" hx-swap-oob="innerHTML">
+  {% if undecryptable %}
+    {% include "notebooks/partials/note_undecryptable.html" %}
+  {% elif active_note %}
+    {% include "notebooks/partials/note_editor.html" %}
+  {% else %}
+    {% include "notebooks/partials/editor_empty.html" %}
+  {% endif %}
+</section>
