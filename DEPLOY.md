@@ -228,13 +228,20 @@ sudo systemctl status notebooks.socket
 The service starts on the first request to the socket. Force it and check:
 
 ```bash
-curl --unix-socket /run/notebooks/gunicorn.sock http://localhost/accounts/login/ -I
+curl --unix-socket /run/notebooks/gunicorn.sock -I \
+  -H 'Host: notes.masayashida.com' -H 'X-Forwarded-Proto: https' \
+  http://localhost/accounts/login/
 sudo systemctl status notebooks
 journalctl -u notebooks -n 50
 ```
 
-A `302` or `200` here means the application layer is working, and anything
-still broken afterwards is nginx.
+A `200` here means the application layer is working, and anything still
+broken afterwards is nginx. The two headers stand in for what nginx will send:
+without `Host`, curl sends `localhost`, which is not in `ALLOWED_HOSTS` — you
+get a `400` and a `DisallowedHost` traceback in the journal (the app is fine;
+the test is wrong). Without `X-Forwarded-Proto` you get a `301` to `https://`,
+which is `SECURE_SSL_REDIRECT` working as intended. The *"WSGI app sent body
+bytes on a HEAD request"* warning is harmless.
 
 ## 6. nginx
 
