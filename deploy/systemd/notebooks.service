@@ -18,10 +18,11 @@ User=masaya
 Group=masaya
 WorkingDirectory=/home/masaya/web/notebooks
 
-# Creates /run/notebooks and removes it on stop, so the directory the socket
-# lives in is present and correctly owned on every boot.
-RuntimeDirectory=notebooks
-RuntimeDirectoryMode=0755
+# No RuntimeDirectory= here. notebooks.socket creates /run/notebooks itself,
+# and RuntimeDirectory= would break it two ways: on start systemd chowns the
+# directory's contents to User:Group (masaya:masaya), stripping the socket's
+# www-data group so nginx gets "Permission denied"; on stop it deletes the
+# directory, socket included, while notebooks.socket is still listening.
 
 # The venv binary directly, rather than `uv run`: uv is a deploy-time tool, and
 # keeping it out of the runtime path means no cache writes, no lockfile

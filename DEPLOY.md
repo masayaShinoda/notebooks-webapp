@@ -228,7 +228,7 @@ sudo systemctl status notebooks.socket
 The service starts on the first request to the socket. Force it and check:
 
 ```bash
-curl --unix-socket /run/notebooks/gunicorn.sock -I \
+sudo -u www-data curl --unix-socket /run/notebooks/gunicorn.sock -I \
   -H 'Host: notes.masayashida.com' -H 'X-Forwarded-Proto: https' \
   http://localhost/accounts/login/
 sudo systemctl status notebooks
@@ -236,7 +236,9 @@ journalctl -u notebooks -n 50
 ```
 
 A `200` here means the application layer is working, and anything still
-broken afterwards is nginx. The two headers stand in for what nginx will send:
+broken afterwards is nginx. Run it as `www-data`, not as yourself: the
+socket's owner can always connect, so a test as `masaya` passes even when
+nginx gets `Permission denied`. The two headers stand in for what nginx will send:
 without `Host`, curl sends `localhost`, which is not in `ALLOWED_HOSTS` — you
 get a `400` and a `DisallowedHost` traceback in the journal (the app is fine;
 the test is wrong). Without `X-Forwarded-Proto` you get a `301` to `https://`,
@@ -488,6 +490,27 @@ The socket exists but nothing is serving it, or nginx cannot open it.
 sudo systemctl status notebooks
 journalctl -u notebooks -n 50
 ls -l /run/notebooks/gunicorn.sock     # expect  srw-rw---- masaya www-data
+```
+
+If nginx's error log shows `(13: Permission denied)` and the socket is
+`masaya masaya` instead of `masaya www-data`, the installed
+`notebooks.service` still has a `RuntimeDirectory=` line (older copies of the
+sample did). systemd re-owns everything under that directory to the service
+user on start. Delete the `RuntimeDirectory*` lines, then:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl stop notebooks.service notebooks.socket
+sudo rm -rf /run/notebooks
+sudo systemctl start notebooks.socket
+```
+
+Test as nginx's user, not your own — the owner can always connect:
+
+```bash
+sudo -u www-data curl -I --unix-socket /run/notebooks/gunicorn.sock \
+  -H 'Host: notes.masayashida.com' -H 'X-Forwarded-Proto: https' \
+  http://localhost/accounts/login/
 ```
 
 If the service fails at startup with a mount or namespace error, check the
