@@ -6,7 +6,8 @@ See https://docs.djangoproject.com/en/6.0/topics/http/urls/
 from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
-from django.views.generic import TemplateView
+from django.templatetags.static import static
+from django.views.generic import RedirectView, TemplateView
 
 urlpatterns = [
     # Mounted from settings so the admin can be moved off the default
@@ -19,6 +20,7 @@ urlpatterns = [
         TemplateView.as_view(template_name='robots.txt', content_type='text/plain'),
         name='robots_txt',
     ),
+    path('favicon.ico', RedirectView.as_view(url=static('favicons/favicon.ico'))),
     path('accounts/', include('accounts.urls')),
     path('', include('notebooks.urls')),
 ]
