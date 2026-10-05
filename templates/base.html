@@ -39,7 +39,17 @@
       });
     });
   </script>
+  <link rel="icon" href="{% static 'favicons/favicon.ico' %}" sizes="any">
   <link rel="icon" type="image/svg+xml" href="{% static 'img/logo.svg' %}">
+  <link rel="icon" type="image/png" sizes="32x32" href="{% static 'favicons/favicon-32x32.png' %}">
+  <link rel="icon" type="image/png" sizes="16x16" href="{% static 'favicons/favicon-16x16.png' %}">
+  <link rel="apple-touch-icon" sizes="180x180" href="{% static 'favicons/apple-icon-180x180.png' %}">
+  <link rel="manifest" href="{% static 'favicons/manifest.json' %}">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Notebooks">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="msapplication-config" content="{% static 'favicons/browserconfig.xml' %}">
   <link rel="stylesheet" href="{% vstatic 'css/app.css' %}">
   {% comment %}
   Back/Forward always does a real page load. htmx's history cache snapshots the
