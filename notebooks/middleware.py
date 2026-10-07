@@ -1,8 +1,33 @@
 from django.conf import settings
 from django.http import Http404, HttpResponse
 from django.shortcuts import resolve_url
+from django.utils.cache import add_never_cache_headers, patch_vary_headers
 
 from .views import htmx_not_found
+
+
+class HtmxCacheMiddleware:
+    """Keep htmx fragments out of the browser's HTTP cache.
+
+    Views answer the same URL with a full page or, for HX-Request, a bare
+    fragment, and hx-push-url puts that URL in history. Back/Forward and
+    "reopen closed tab" load history entries from the HTTP cache, so without
+    this the browser restores the fragment: no <head>, no CSS, plain text.
+
+    Vary alone is not enough (Chrome still restores the fragment on Back), and
+    an authenticated response carries decrypted note content that should not
+    land in the browser's disk cache anyway -- so it is also no-store.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        patch_vary_headers(response, ('HX-Request',))
+        if request.user.is_authenticated:
+            add_never_cache_headers(response)
+        return response
 
 
 class HtmxErrorMiddleware:

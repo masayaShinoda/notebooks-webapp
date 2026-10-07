@@ -244,6 +244,29 @@ class HtmxErrorHandlingTests(TestCase):
             self.assertNotContains(resp, 'note-editor-form')
 
 
+class HtmxCacheHeaderTests(TestCase):
+    """Back/Forward must never restore a cached htmx fragment in place of the
+    full page served at the same URL (see HtmxCacheMiddleware).
+    """
+
+    def setUp(self):
+        self.alice = User.objects.create_user(username='alice', password='pw')
+        self.notebook = Notebook.objects.create(owner=self.alice, title='Alice notebook')
+        self.url = reverse('notebooks:notebook_detail', args=[self.notebook.id])
+
+    def test_authenticated_page_and_fragment_are_vary_and_no_store(self):
+        self.client.force_login(self.alice)
+        for headers in ({}, {'HTTP_HX_REQUEST': 'true'}):
+            resp = self.client.get(self.url, **headers)
+            self.assertEqual(resp.status_code, 200)
+            self.assertIn('HX-Request', resp['Vary'])
+            self.assertIn('no-store', resp['Cache-Control'])
+
+    def test_anonymous_response_still_varies_on_hx_request(self):
+        resp = self.client.get(reverse('accounts:login'))
+        self.assertIn('HX-Request', resp['Vary'])
+
+
 class MarkdownRenderingTests(TestCase):
     def test_basic_prose_renders(self):
         html = render_markdown('# Title\n\nSome **bold** text.')
