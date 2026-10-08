@@ -56,3 +56,7 @@ class NoteForm(forms.Form):
                      'max-lg:focus:outline-none',
         }),
     )
+    # The Note.version the editor was loaded at (see note_save). Not required
+    # at the form level: a missing value is a conflict, not a validation error,
+    # so a page cached from before this field existed can't overwrite anything.
+    base_version = forms.IntegerField(required=False, min_value=1, widget=forms.HiddenInput)

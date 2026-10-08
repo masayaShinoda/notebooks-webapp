@@ -47,8 +47,10 @@
       offline: !navigator.onLine,
       sessionExpired: false,
       stale: false,
-      // null | 'server' | 'rejected' | 'gone' -- see offline-notes.js
+      // null | 'server' | 'rejected' | 'gone' | 'conflict' -- see offline-notes.js
       saveError: null,
+      // The server's Note.version on the last 409, for "Keep mine".
+      conflictVersion: null,
       loading: false,
       toasts: [],
 
@@ -60,7 +62,7 @@
         return null;
       },
 
-      // The editor's status line (note_editor.html). 'rejected' and 'gone'
+      // The editor's status line (note_editor.html). 'rejected', 'gone' and 'conflict'
       // carry the server's own message in #save-status instead.
       get saveIssue() {
         if (this.sessionExpired) return 'Session expired — saved on this device';

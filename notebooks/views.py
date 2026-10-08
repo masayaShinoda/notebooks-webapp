@@ -3,7 +3,8 @@ import logging
 
 from cryptography.fernet import InvalidToken
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponse
+from django.db import transaction
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -52,8 +53,10 @@ def htmx_not_found(request, match):
     Every lookup stays owner-scoped, and the message is the same whether the
     item never existed or belongs to someone else, so nothing is leaked.
     """
-    if match.url_name == 'note_preview' or not request.user.is_authenticated:
-        # Preview is a background request; the editor keeps the last render.
+    if match.url_name in ('note_preview', 'note_version') or not request.user.is_authenticated:
+        # Background requests; the editor keeps the last render (and
+        # offline-notes.js reloads the editor pane itself on a 404 version
+        # check, which lands back here with the full "gone" response).
         return HttpResponse(status=404)
     if match.url_name == 'note_save':
         # Swap only the status line: replacing the editor would throw away
@@ -99,7 +102,7 @@ def _note_form_for(notebook, note):
     known at this point, not inside the NoteForm class itself).
     """
     content = note.get_content()
-    form = NoteForm(initial={'title': note.title, 'body': content})
+    form = NoteForm(initial={'title': note.title, 'body': content, 'base_version': note.version})
     form.fields['body'].widget.attrs.update({
         'hx-post': reverse('notebooks:note_preview', args=[notebook.id, note.id]),
         'hx-trigger': 'keyup changed delay:400ms',
@@ -166,7 +169,11 @@ def _note_detail_response(request, notebook, note, push_url=False):
         editor = 'note_undecryptable.html' if context.get('undecryptable') else 'note_editor.html'
         body = render_to_string(f'notebooks/partials/{editor}', context, request=request)
         body += render_to_string('notebooks/partials/oob_notes_pane.html', context, request=request)
-        response = _pane(HttpResponse(body), 'editor')
+        response = HttpResponse(body)
+        if request.headers.get('X-Editor-Refresh') != 'true':
+            # A background refresh of the open note (offline-notes.js) must
+            # not move the user off the pane they are on.
+            response = _pane(response, 'editor')
         if push_url:
             response['HX-Push-Url'] = reverse('notebooks:note_detail', args=[notebook.id, note.id])
         return response
@@ -266,9 +273,17 @@ def note_save(request, notebook_id, note_id):
         body = render_to_string('notebooks/partials/save_error.html', {'message': error}, request=request)
         return _swappable_error(HttpResponse(body, status=422))
 
-    note.title = form.cleaned_data['title'] or 'Untitled note'
-    note.set_content(form.cleaned_data['body'])
-    note.save()
+    with transaction.atomic():
+        # Re-read inside the transaction (SQLite runs it IMMEDIATE, so this
+        # holds the write lock) so the version check and the write can't
+        # interleave with another save of the same note.
+        note = Note.objects.get(pk=note.pk)
+        if form.cleaned_data['base_version'] != note.version:
+            return _save_conflict_response(request, note)
+        note.title = form.cleaned_data['title'] or 'Untitled note'
+        note.set_content(form.cleaned_data['body'])
+        note.version += 1
+        note.save()
 
     if _is_htmx(request):
         # Precise single-row OOB update -- never re-renders (or decrypts)
@@ -280,8 +295,39 @@ def note_save(request, notebook_id, note_id):
             {'note': note, 'active_note': note, 'oob': True},
             request=request,
         )
-        return HttpResponse(body)
+        response = HttpResponse(body)
+        # The editor's next save is based on this version (offline-notes.js).
+        response['X-Note-Version'] = str(note.version)
+        return response
     return redirect('notebooks:note_detail', notebook_id=notebook.id, note_id=note.id)
+
+
+def _save_conflict_response(request, note):
+    """409 for a save based on an older version than the stored one: the
+    note changed elsewhere (another device or tab) since this editor loaded
+    it, or the save replays a stale local draft. Nothing is written; the user
+    picks which version wins (partials/save_conflict.html).
+    """
+    if not _is_htmx(request):
+        return HttpResponse(
+            'This note changed since you opened it. Reload to see the latest version.',
+            status=409, content_type='text/plain',
+        )
+    body = render_to_string('notebooks/partials/save_conflict.html', {'note': note}, request=request)
+    response = _swappable_error(HttpResponse(body, status=409))
+    response['X-Note-Version'] = str(note.version)
+    return response
+
+
+@login_required
+def note_version(request, notebook_id, note_id):
+    """The stored version of a note, for the editor to check whether what it
+    shows is still current after the tab was in the background (offline-
+    notes.js). Deliberately cheap: no decryption, no rendering.
+    """
+    notebook = get_object_or_404(Notebook, pk=notebook_id, owner=request.user)
+    note = get_object_or_404(Note, pk=note_id, notebook=notebook)
+    return JsonResponse({'version': note.version})
 
 
 @login_required

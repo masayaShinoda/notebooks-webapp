@@ -49,27 +49,46 @@ toolbar above the form needs to read it, and Alpine scope follows DOM ancestry.
   </div>
 
   {% comment %}
+  note_save answered 409: the note changed on another device or tab since this
+  editor loaded it. Nothing was saved; the text here stays until the user picks
+  a side (static/js/offline-notes.js).
+  {% endcomment %}
+  <div x-show="$store.app.saveError === 'conflict'" x-cloak role="alert"
+       class="shrink-0 mb-5 flex flex-wrap items-center gap-3 text-scale-neg-1 max-lg:mb-2">
+    <span class="text-warning">This note was changed on another device or tab since you opened it.</span>
+    <button type="button" @click="notebooksLoadLatest()" class="font-medium text-interactive underline">Load latest</button>
+    <button type="button" @click="notebooksKeepMine($store.app.conflictVersion)" class="font-medium text-interactive underline">Keep mine</button>
+  </div>
+
+  {% comment %}
+  autocomplete="off": otherwise browsers restore the fields' last *typed*
+  values over freshly rendered ones on back/forward and (Firefox) on reload --
+  the editor would show stale text against a current base_version, and the
+  next keystroke would save it over newer content.
+
   data-background: autosave and live preview fire while typing, so their
   failures never toast or show the progress bar -- the status lines here
   report them instead (static/js/app-errors.js, offline-notes.js).
   {% endcomment %}
   <form
     id="note-editor-form"
+    autocomplete="off"
     data-background
     data-notebook-id="{{ active_notebook.id }}"
     data-note-id="{{ active_note.id }}"
-    data-updated-at="{{ active_note.updated_at|date:'c' }}"
+    data-detail-url="{% url 'notebooks:note_detail' active_notebook.id active_note.id %}"
+    data-version-url="{% url 'notebooks:note_version' active_notebook.id active_note.id %}"
     hx-post="{% url 'notebooks:note_save' active_notebook.id active_note.id %}"
     hx-target="#save-status"
     hx-swap="innerHTML"
     hx-trigger="keyup changed delay:1500ms, focusout, save"
     x-ref="form"
     x-on:input="dirty = true"
-    x-on:htmx:after-request="dirty = $event.detail.successful ? false : dirty"
     x-on:keydown.window.ctrl.s.prevent="htmx.trigger($el, 'save')"
     class="flex-1 min-h-0 flex flex-col gap-4 max-lg:gap-2"
   >
     {% csrf_token %}
+    {{ note_form.base_version }}
     {{ note_form.title }}
     <div class="flex-1 min-h-0 flex flex-col">
       <div x-show="!previewing" class="flex-1 min-h-0 flex flex-col">

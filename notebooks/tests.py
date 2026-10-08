@@ -117,7 +117,7 @@ class NoteEncryptionViewTests(TestCase):
         secret = 'this must never be stored in plaintext'
         self.client.post(
             reverse('notebooks:note_save', args=[self.notebook.id, note.id]),
-            {'title': 'My note', 'body': secret},
+            {'title': 'My note', 'body': secret, 'base_version': note.version},
         )
         note.refresh_from_db()
         self.assertNotIn(secret, note.encrypted_content)
@@ -265,6 +265,103 @@ class HtmxCacheHeaderTests(TestCase):
     def test_anonymous_response_still_varies_on_hx_request(self):
         resp = self.client.get(reverse('accounts:login'))
         self.assertIn('HX-Request', resp['Vary'])
+
+
+class StaleSaveTests(TestCase):
+    """A save based on an older copy of a note -- a tab left open for days, a
+    restored tab, a leftover local draft -- must never overwrite newer content
+    (see note_save and static/js/offline-notes.js).
+    """
+
+    HX = {'HTTP_HX_REQUEST': 'true'}
+
+    def setUp(self):
+        self.alice = User.objects.create_user(username='alice', password='pw')
+        self.bob = User.objects.create_user(username='bob', password='pw')
+        self.notebook = Notebook.objects.create(owner=self.alice, title='Notebook')
+        self.note = Note(notebook=self.notebook, title='Note')
+        self.note.set_content('v1 text')
+        self.note.save()
+        self.save_url = reverse('notebooks:note_save', args=[self.notebook.id, self.note.id])
+        self.version_url = reverse('notebooks:note_version', args=[self.notebook.id, self.note.id])
+        self.detail_url = reverse('notebooks:note_detail', args=[self.notebook.id, self.note.id])
+        self.client.login(username='alice', password='pw')
+
+    def save(self, body, base_version, **extra):
+        data = {'title': 'Note', 'body': body}
+        if base_version is not None:
+            data['base_version'] = base_version
+        return self.client.post(self.save_url, data, **self.HX, **extra)
+
+    def test_save_at_current_version_writes_and_bumps_version(self):
+        resp = self.save('v2 text', 1)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp['X-Note-Version'], '2')
+        self.note.refresh_from_db()
+        self.assertEqual(self.note.version, 2)
+        self.assertEqual(self.note.get_content(), 'v2 text')
+
+    def test_save_based_on_older_version_is_409_and_does_not_write(self):
+        self.save('newer text from another device', 1)
+        resp = self.save('stale text from an old tab', 1)
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(resp['X-Swap-Error'], 'true')
+        self.assertEqual(resp['X-Note-Version'], '2')
+        self.assertContains(resp, 'changed elsewhere', status_code=409)
+        self.note.refresh_from_db()
+        self.assertEqual(self.note.version, 2)
+        self.assertEqual(self.note.get_content(), 'newer text from another device')
+
+    def test_save_without_base_version_is_a_conflict(self):
+        # A page cached from before base_version existed, or a legacy draft.
+        resp = self.save('stale', None)
+        self.assertEqual(resp.status_code, 409)
+        self.note.refresh_from_db()
+        self.assertEqual(self.note.get_content(), 'v1 text')
+
+    def test_keep_mine_overwrites_by_resending_at_the_server_version(self):
+        self.save('other device', 1)
+        self.assertEqual(self.save('mine', 1).status_code, 409)
+        self.assertEqual(self.save('mine', 2).status_code, 200)
+        self.note.refresh_from_db()
+        self.assertEqual(self.note.get_content(), 'mine')
+        self.assertEqual(self.note.version, 3)
+
+    def test_plain_post_conflict_is_409_without_writing(self):
+        self.save('other device', 1)
+        resp = self.client.post(self.save_url, {'title': 'Note', 'body': 'stale', 'base_version': 1})
+        self.assertEqual(resp.status_code, 409)
+        self.note.refresh_from_db()
+        self.assertEqual(self.note.get_content(), 'other device')
+
+    def test_editor_carries_the_loaded_version(self):
+        self.save('v2', 1)
+        resp = self.client.get(self.detail_url, **self.HX)
+        self.assertContains(resp, 'name="base_version" value="2"')
+        self.assertContains(resp, f'data-version-url="{self.version_url}"')
+
+    def test_version_endpoint(self):
+        resp = self.client.get(self.version_url, **self.HX)
+        self.assertEqual(resp.json(), {'version': 1})
+
+    def test_version_endpoint_is_owner_scoped_and_silent(self):
+        self.client.login(username='bob', password='pw')
+        resp = self.client.get(self.version_url, **self.HX)
+        self.assertEqual(resp.status_code, 404)
+        self.assertEqual(resp.content, b'')
+
+    def test_background_editor_refresh_does_not_move_the_mobile_pane(self):
+        resp = self.client.get(self.detail_url, **self.HX)
+        self.assertIn('HX-Trigger', resp)
+        resp = self.client.get(self.detail_url, HTTP_X_EDITOR_REFRESH='true', **self.HX)
+        self.assertNotIn('HX-Trigger', resp)
+
+    def test_editor_and_version_check_are_never_cached(self):
+        # HtmxCacheMiddleware: a cached editor would hold an old copy of the note.
+        for url in (reverse('notebooks:workspace'), self.detail_url, self.version_url):
+            for extra in ({}, self.HX):
+                resp = self.client.get(url, **extra)
+                self.assertIn('no-store', resp['Cache-Control'], (url, extra))
 
 
 class MarkdownRenderingTests(TestCase):

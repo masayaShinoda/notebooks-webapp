@@ -13,6 +13,7 @@ urlpatterns = [
     path('notebooks/<int:notebook_id>/notes/new/', views.note_create, name='note_create'),
     path('notebooks/<int:notebook_id>/notes/<int:note_id>/', views.note_detail, name='note_detail'),
     path('notebooks/<int:notebook_id>/notes/<int:note_id>/save/', views.note_save, name='note_save'),
+    path('notebooks/<int:notebook_id>/notes/<int:note_id>/version/', views.note_version, name='note_version'),
     path('notebooks/<int:notebook_id>/notes/<int:note_id>/preview/', views.note_preview, name='note_preview'),
     path('notebooks/<int:notebook_id>/notes/<int:note_id>/delete/', views.note_delete, name='note_delete'),
 ]

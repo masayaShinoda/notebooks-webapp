@@ -68,6 +68,10 @@ class Note(models.Model):
     # Named `encrypted_content`, not `content`, so every call site is
     # unmistakable about what this column actually holds.
     encrypted_content = models.TextField(blank=True, default='')
+    # Bumped on every save. The editor sends back the version it loaded, and
+    # note_save refuses a save based on an older one -- otherwise a stale tab
+    # or a leftover local draft silently overwrites newer content.
+    version = models.PositiveIntegerField(default=1)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
