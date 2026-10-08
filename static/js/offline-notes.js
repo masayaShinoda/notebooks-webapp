@@ -199,10 +199,39 @@
     if (form && window.htmx) htmx.trigger(form, 'save');
   };
 
+  // Set by "Keep mine" until that save lands: the server then snapshots the
+  // version being overwritten into the note's history even inside the
+  // revision window (views._snapshot) -- it is another device's work.
+  var forceSnapshot = false;
+
+  // Set by the History button while it waits for unsaved edits to save.
+  var pendingHistoryUrl = null;
+
+  function openHistory(url) {
+    pendingHistoryUrl = null;
+    htmx.ajax('GET', url, { target: '#editor-pane', swap: 'innerHTML' });
+  }
+
+  // The editor's History button. Unsaved edits are saved first, so what the
+  // history shows as current is what the user sees, and a restore can never
+  // replace text that only existed in the textarea. A failed save leaves the
+  // editor open with its usual error state.
+  window.notebooksOpenHistory = function (url) {
+    var form = getForm();
+    if (!form || !window.htmx) return;
+    if (!isDirty(form)) {
+      openHistory(url);
+      return;
+    }
+    pendingHistoryUrl = url;
+    htmx.trigger(form, 'save');
+  };
+
   // Conflict choices (the conflict bar in note_editor.html).
   window.notebooksKeepMine = function (serverVersion) {
     var form = getForm();
     if (!form || !window.htmx) return;
+    forceSnapshot = true;
     setBaseVersion(form, serverVersion);
     setDirty(form, true);
     var store = appStore();
@@ -239,6 +268,10 @@
     storageOk = writeDraft(form.dataset.noteId, inFlight);
   });
 
+  document.addEventListener('htmx:configRequest', function (evt) {
+    if (isSaveForm(evt.detail.elt) && forceSnapshot) evt.detail.parameters.force_snapshot = '1';
+  });
+
   document.addEventListener('htmx:afterRequest', function (evt) {
     var form = evt.detail.elt;
     if (!isSaveForm(form)) return;
@@ -251,6 +284,7 @@
       var version = xhr.getResponseHeader('X-Note-Version');
       if (version) setBaseVersion(form, version);
       retryAttempt = 0;
+      forceSnapshot = false;
       if (store) store.saveError = null;
       // Text typed while the save was on the wire is still unsaved; its
       // keyup debounce sends it next, now based on the version just saved.
@@ -260,9 +294,11 @@
       } else {
         clearDraft(form.dataset.noteId);
         setDirty(form, false);
+        if (pendingHistoryUrl) openHistory(pendingHistoryUrl);
       }
       return;
     }
+    pendingHistoryUrl = null;
     // Network failures (status 0) are handled by sendError/timeout below:
     // htmx fires afterRequest first, and an aborted request needs nothing.
     if (!store || status === 0) return;
@@ -285,6 +321,7 @@
 
   function onNetworkFailure(evt) {
     if (!isSaveForm(evt.detail.elt)) return;
+    pendingHistoryUrl = null;
     var store = appStore();
     if (store) store.saveError = null; // app-errors.js sets `offline`
     scheduleRetry();
@@ -396,6 +433,8 @@
       // and pending retry no longer apply.
       cancelRetry();
       retryAttempt = 0;
+      forceSnapshot = false;
+      pendingHistoryUrl = null;
       var store = appStore();
       if (store) store.saveError = null;
       recoverDraftForOpenNote();

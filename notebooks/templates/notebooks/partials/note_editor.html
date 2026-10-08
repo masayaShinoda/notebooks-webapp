@@ -40,8 +40,9 @@ toolbar above the form needs to read it, and Alpine scope follows DOM ancestry.
           Edit
         </span>
       </button>
-      <form hx-post="{% url 'notebooks:note_delete' active_notebook.id active_note.id %}" hx-target="#editor-pane"
-            hx-confirm="Delete this note?">
+      <button type="button" @click="notebooksOpenHistory('{% url 'notebooks:note_history' active_notebook.id active_note.id %}')"
+              class="py-1 text-scale-neg-1 text-grey-5 hover:text-interactive transition-colors max-lg:py-2.5 max-lg:px-1">History</button>
+      <form hx-post="{% url 'notebooks:note_delete' active_notebook.id active_note.id %}" hx-target="#editor-pane">
         {% csrf_token %}
         <button type="submit" class="py-1 text-scale-neg-1 text-grey-5 hover:text-danger transition-colors max-lg:py-2.5 max-lg:px-1">Delete</button>
       </form>

@@ -86,14 +86,21 @@
         return !this.sessionExpired && !this.stale && (this.offline || this.saveError === 'server');
       },
 
-      toast: function (message) {
+      // `undo` ({url, target}, optional) adds an Undo button that POSTs to
+      // url and swaps the response into target (see views._toast).
+      toast: function (message, undo) {
         if (this.toasts.some(function (t) { return t.message === message; })) return;
-        this.toasts.push({ id: nextToastId++, message: message });
+        this.toasts.push({ id: nextToastId++, message: message, undo: undo || null });
         if (this.toasts.length > MAX_TOASTS) this.toasts.shift();
       },
 
       dismiss: function (id) {
         this.toasts = this.toasts.filter(function (t) { return t.id !== id; });
+      },
+
+      undo: function (t) {
+        this.dismiss(t.id);
+        htmx.ajax('POST', t.undo.url, { target: t.undo.target, swap: 'innerHTML' });
       },
     });
 
@@ -193,6 +200,14 @@
     if (xhr.status >= 400 && xhr.getResponseHeader('X-Swap-Error')) {
       evt.detail.shouldSwap = true;
     }
+  });
+
+  // Server-sent toasts: HX-Trigger {"toast": {...}} (views._toast).
+  window.addEventListener('toast', function (evt) {
+    var s = store();
+    var d = evt.detail || {};
+    if (!s || !d.message) return;
+    s.toast(d.message, d.undoUrl ? { url: d.undoUrl, target: d.undoTarget } : null);
   });
 
   window.addEventListener('online', function () {

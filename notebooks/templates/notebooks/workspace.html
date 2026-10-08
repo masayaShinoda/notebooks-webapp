@@ -18,7 +18,7 @@ work -- that event also fires for out-of-band swaps, so opening a note (main
 swap -> #editor-pane, OOB -> #notes-pane) would land on the notes list.
 {% endcomment %}
 <div
-  x-data="{ mobilePane: '{% if active_note %}editor{% elif active_notebook %}notes{% else %}notebooks{% endif %}' }"
+  x-data="{ mobilePane: '{% if active_note or trash_note %}editor{% elif active_notebook or trash %}notes{% else %}notebooks{% endif %}' }"
   x-on:pane.window="mobilePane = $event.detail.value || $event.detail"
   class="h-full flex flex-col"
 >
@@ -83,13 +83,19 @@ swap -> #editor-pane, OOB -> #notes-pane) would land on the notes list.
           {% include "notebooks/partials/notebook_form.html" %}
         {% elif active_notebook %}
           {% include "notebooks/partials/notes_list.html" %}
+        {% elif trash %}
+          {% include "notebooks/partials/trash_list.html" %}
         {% else %}
           {% include "notebooks/partials/notes_empty.html" %}
         {% endif %}
       </section>
       <section id="editor-pane" :class="mobilePane === 'editor' ? 'block' : 'hidden lg:block'"
                class="min-h-0 overflow-y-auto overscroll-contain rounded-2xl bg-grey-1 dark:bg-grey-1 shadow-flat p-6 border border-grey-2 max-lg:rounded-none max-lg:shadow-none max-lg:border-0 max-lg:px-4 max-lg:py-3 max-lg:pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)]">
-        {% if undecryptable %}
+        {% if history %}
+          {% include "notebooks/partials/note_history.html" %}
+        {% elif trash_note %}
+          {% include "notebooks/partials/trash_note.html" %}
+        {% elif undecryptable %}
           {% include "notebooks/partials/note_undecryptable.html" %}
         {% elif active_note %}
           {% include "notebooks/partials/note_editor.html" %}

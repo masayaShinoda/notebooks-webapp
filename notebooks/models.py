@@ -31,6 +31,18 @@ def _unique_slug(base_qs, base_value, instance_pk=None):
     return candidate
 
 
+class LiveNotebookManager(models.Manager):
+    def get_queryset(self):
+        return super().get_queryset().filter(deleted_at__isnull=True)
+
+
+class LiveNoteManager(models.Manager):
+    def get_queryset(self):
+        return super().get_queryset().filter(
+            deleted_at__isnull=True, notebook__deleted_at__isnull=True
+        )
+
+
 class Notebook(models.Model):
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='notebooks'
@@ -40,6 +52,10 @@ class Notebook(models.Model):
     color = models.CharField(max_length=20, choices=NOTEBOOK_COLORS, default='slate')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+
+    objects = LiveNotebookManager()
+    all_objects = models.Manager()
 
     class Meta:
         ordering = ['title']
@@ -55,7 +71,7 @@ class Notebook(models.Model):
         # rename, so links stay stable even after a notebook is retitled.
         if not self.slug:
             self.slug = _unique_slug(
-                Notebook.objects.filter(owner=self.owner), self.title, self.pk
+                Notebook.all_objects.filter(owner=self.owner), self.title, self.pk
             )
         super().save(*args, **kwargs)
 
@@ -74,6 +90,10 @@ class Note(models.Model):
     version = models.PositiveIntegerField(default=1)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+
+    objects = LiveNoteManager()
+    all_objects = models.Manager()
 
     class Meta:
         ordering = ['-updated_at']
@@ -91,7 +111,7 @@ class Note(models.Model):
     def save(self, *args, **kwargs):
         if not self.slug:
             self.slug = _unique_slug(
-                Note.objects.filter(notebook=self.notebook), self.title, self.pk
+                Note.all_objects.filter(notebook=self.notebook), self.title, self.pk
             )
         super().save(*args, **kwargs)
 
@@ -107,3 +127,20 @@ class Note(models.Model):
         is still responsible for calling save().
         """
         self.encrypted_content = encrypt_note_content(self.owner, plaintext)
+
+
+class NoteRevision(models.Model):
+    note = models.ForeignKey(Note, on_delete=models.CASCADE, related_name='revisions')
+    version = models.PositiveIntegerField()
+    title = models.CharField(max_length=200)
+    encrypted_content = models.TextField(blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.note} (v{self.version})'
+
+    def get_content(self) -> str:
+        return decrypt_note_content(self.note.owner, self.encrypted_content)
