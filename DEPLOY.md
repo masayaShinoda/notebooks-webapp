@@ -386,6 +386,12 @@ uv run manage.py collectstatic --noinput
 sudo systemctl restart notebooks
 ```
 
+Keep this order: `collectstatic` before the restart. Static URLs are versioned
+by the collected copies' mtimes, read once per process, so a `collectstatic`
+run after the restart keeps serving the old JS/CSS until the next restart --
+and new views running against old `offline-notes.js` fail every save after the
+first with a 409.
+
 The installed copies under `/etc/systemd/system/` and
 `/etc/nginx/sites-available/` are **not** updated by `git pull`. If a commit
 changes anything in `deploy/`, diff it against the installed copy and merge by

@@ -479,6 +479,28 @@ class VStaticTests(TestCase):
 
         self.assertNotEqual(before, after)
 
+    def test_production_versions_the_collected_copy_not_the_source(self):
+        # A deploy that pulls new code but skips collectstatic must not serve
+        # the old collected file under the new source file's URL -- nginx marks
+        # /static/ immutable, so browsers would keep the old bytes for good.
+        from notebooks.templatetags import vstatic
+
+        with tempfile.TemporaryDirectory() as src, tempfile.TemporaryDirectory() as root:
+            for base, mtime in ((src, 2_000_000_000), (root, 1_000_000_000)):
+                target = os.path.join(base, 'probe.js')
+                with open(target, 'w') as fh:
+                    fh.write('')
+                os.utime(target, (mtime, mtime))
+
+            vstatic._cache.clear()
+            try:
+                with override_settings(STATICFILES_DIRS=[src], STATIC_ROOT=root, DEBUG=False):
+                    url = self._render('probe.js')
+            finally:
+                vstatic._cache.clear()
+
+        self.assertTrue(url.endswith('probe.js?v=1000000000'))
+
 
 class ProductionHardeningTests(TestCase):
     """Deployment-facing behaviour that only shows up with DEBUG off."""
