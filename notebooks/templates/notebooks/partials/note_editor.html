@@ -102,7 +102,7 @@ toolbar above the form needs to read it, and Alpine scope follows DOM ancestry.
     </div>
     <div class="shrink-0 flex items-center gap-3 max-lg:hidden">
       <button type="button" @click="htmx.trigger($el.closest('form'), 'save')"
-              class="rounded-4xl bg-secondary text-white px-5 py-2 font-medium shadow-flat hover:shadow-convex active:shadow-pressed transition-shadow">
+              class="rounded-4xl bg-secondary text-white px-5 py-3 font-medium shadow-flat hover:shadow-convex active:shadow-pressed transition-shadow">
         Save
       </button>
       <span x-show="$store.app.saveIssue" x-cloak x-transition.opacity.duration.150ms class="text-scale-neg-1 text-warning" x-text="$store.app.saveIssue"></span>

@@ -300,15 +300,6 @@ body {
         background-color: var(--clr-surface);
         color: var(--clr-text-body);
         border: 1px solid var(--clr-border);
-        /* Elevation + focus transition sits on the RESTING state (not inside
-           :focus) so it runs symmetrically -- eases in on focus AND back out
-           on blur. Paint-level properties only, never geometry, so an
-           in-flight transition can't block typing or reflow the pane. The
-           note title/body fields swap `shadow-*` on focus and inherit this;
-           the notebook title field is a plain bordered input and gets the
-           border/outline half. Duration + easing match Tailwind's
-           `transition-shadow` default (used on every button/link) so
-           utility- and CSS-driven inputs feel identical. */
         transition-property: box-shadow, border-color, background-color, outline-color, outline-offset;
         transition-duration: 150ms;
         transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
