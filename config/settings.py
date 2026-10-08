@@ -61,6 +61,9 @@ ACCOUNT_SIGNUP_ENABLED = env.bool('ACCOUNT_SIGNUP_ENABLED', default=False)
 # /admin/ out of the logs. Must end with a slash.
 ADMIN_URL = env('ADMIN_URL', default='admin/')
 
+NOTE_REVISION_LIMIT = env.int('NOTE_REVISION_LIMIT', default=50)
+NOTE_REVISION_WINDOW_MINUTES = env.int('NOTE_REVISION_WINDOW_MINUTES', default=10)
+
 
 # Application definition
 
@@ -83,6 +86,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'notebooks.middleware.HtmxCacheMiddleware',
     'notebooks.middleware.HtmxErrorMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',

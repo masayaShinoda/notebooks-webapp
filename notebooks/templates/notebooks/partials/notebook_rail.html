@@ -26,3 +26,12 @@ repeat it, and the raised "+" becomes a floating action button instead.
   <p class="text-scale-neg-1 text-grey-5">No notebooks yet.</p>
   {% endfor %}
 </nav>
+<div class="mt-4 pt-4 border-t border-grey-2 max-lg:mt-0 max-lg:pt-0 max-lg:border-t-0">
+<a href="{% url 'notebooks:trash' %}"
+   hx-get="{% url 'notebooks:trash' %}" hx-target="#notes-pane" hx-push-url="true"
+   {% if trash %}aria-current="page"{% endif %}
+   class="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-scale-neg-1 text-grey-5 transition-shadow max-lg:rounded-none max-lg:px-1 max-lg:py-3 max-lg:min-h-[3.25rem] {% if trash %}shadow-pressed text-grey-6 max-lg:shadow-none max-lg:bg-grey-2{% else %}hover:shadow-convex active:shadow-pressed max-lg:hover:shadow-none max-lg:active:shadow-none{% endif %}">
+  <svg viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4 shrink-0" aria-hidden="true"><path d="M17 6H22V8H20V21C20 21.5523 19.5523 22 19 22H5C4.44772 22 4 21.5523 4 21V8H2V6H7V3C7 2.44772 7.44772 2 8 2H16C16.5523 2 17 2.44772 17 3V6ZM18 8H6V20H18V8ZM9 11H11V17H9V11ZM13 11H15V17H13V11ZM9 4V6H15V4H9Z"/></svg>
+  <span>Trash</span>
+</a>
+</div>

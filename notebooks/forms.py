@@ -41,18 +41,12 @@ class NoteForm(forms.Form):
         widget=forms.Textarea(attrs={
             'placeholder': 'Start writing in Markdown…',
             'aria-label': 'Note body (Markdown)',
-            # transition (incl. box-shadow) inherited from the @layer base
-            # input rule -- see NoteForm.title above.
-            # Below lg the editor *is* the screen, so the raised card reads as
-            # one more nested layer rather than a surface -- flatten it there
-            # and keep the neumorphic treatment for the desktop three-pane view.
-            # The base :focus outline goes too: on a full-viewport textarea it
-            # draws a box around the entire writing area, which is the exact
-            # nesting we're removing. Safe here because the caret is the focus
-            # cue and there is no sibling control to confuse it with -- the
-            # title input above keeps its ring.
-            'class': 'h-full resize-none border-none shadow-flat focus:shadow-pressed '
+            'class': 'h-full resize-none border-none focus:shadow-pressed '
                      'max-lg:shadow-none max-lg:focus:shadow-none max-lg:px-0 '
                      'max-lg:focus:outline-none',
         }),
     )
+    # The Note.version the editor was loaded at (see note_save). Not required
+    # at the form level: a missing value is a conflict, not a validation error,
+    # so a page cached from before this field existed can't overwrite anything.
+    base_version = forms.IntegerField(required=False, min_value=1, widget=forms.HiddenInput)
