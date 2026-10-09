@@ -9,13 +9,13 @@ toolbar above the form needs to read it, and Alpine scope follows DOM ancestry.
       The notes list already carries a timestamp on every row; on a phone this
       bar is for state only knowable here (saved / unsaved / offline).
       {% endcomment %}
-      <span class="max-lg:hidden">Updated {{ active_note.updated_at|timesince }} ago</span>
+      <span id="note-updated" class="max-lg:hidden">Updated {% if active_note.updated_at|timesince|first == "0" %}just now{% else %}{{ active_note.updated_at|timesince }} ago{% endif %}</span>
       {% comment %}
       :class, not x-show: #save-status is an hx-target, and an element that is
       both silently fails to hide after a swap. The last "Saved" stamp is
-      hidden on phones while a save problem is showing, to make room for it.
+      hidden while a save problem is showing: the edits since it are unsaved.
       {% endcomment %}
-      <span id="save-status" class="ml-2 text-interactive max-lg:ml-0" :class="$store.app.saveIssue && 'max-lg:hidden'"></span>
+      <span id="save-status" class="ml-2 text-interactive max-lg:ml-0" :class="$store.app.saveIssue && 'hidden'"></span>
       <span x-show="$store.app.saveIssue" x-cloak x-transition.opacity.duration.150ms class="lg:hidden text-warning" x-text="$store.app.saveIssueShort"></span>
       <button type="button" x-show="$store.app.saveRetryable" x-cloak @click="notebooksRetrySave()"
               class="lg:hidden ml-1 -my-2 py-2 font-medium text-interactive underline">Retry</button>

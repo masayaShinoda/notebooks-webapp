@@ -8,6 +8,13 @@ rendering with the previous build's rules until a hard refresh.
 
 Appending the file's mtime as ``?v=`` gives each build its own URL, so a normal
 reload picks up the new bytes.
+
+With DEBUG off the mtime comes from the collected copy under ``STATIC_ROOT`` --
+the bytes nginx actually serves (``expires 1y``, ``immutable``) -- not from the
+source in ``STATICFILES_DIRS``. Versioning by the source let a deploy that
+pulled new code but skipped ``collectstatic`` hand out the *old* file under a
+*new* URL, which browsers then cached as immutable: new templates and views
+ran against old JavaScript even after ``collectstatic`` was run.
 """
 
 import os
@@ -24,10 +31,18 @@ register = template.Library()
 _cache = {}
 
 
+def _served_file(path):
+    """The file a request for ``path`` gets: the collected copy in production,
+    the source file under ``runserver``."""
+    if not settings.DEBUG and settings.STATIC_ROOT:
+        return os.path.join(settings.STATIC_ROOT, path)
+    return finders.find(path)
+
+
 def _version(path):
     """Return the int mtime of ``path``, or None when it can't be resolved."""
     try:
-        absolute = finders.find(path)
+        absolute = _served_file(path)
     except Exception:
         return None
     if not absolute:
