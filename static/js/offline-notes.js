@@ -266,6 +266,31 @@
     }
     inFlight = formSnapshot(form);
     storageOk = writeDraft(form.dataset.noteId, inFlight);
+    // If another note is opened while this save is on the wire, the form is
+    // detached when it lands, so its afterRequest never reaches the document
+    // handler below -- and the draft would outlive the save, to be replayed
+    // as a false conflict the next time this note is opened.
+    var sent = inFlight;
+    form.addEventListener('htmx:afterRequest', function settle(e) {
+      if (e.detail.elt !== form) return; // e.g. the live preview's request
+      form.removeEventListener('htmx:afterRequest', settle);
+      if (getForm() === form || !e.detail.successful) return;
+      var version = e.detail.xhr.getResponseHeader('X-Note-Version');
+      if (version) setBaseVersion(form, version);
+      var now = formSnapshot(form);
+      if (sameContent(sent, now)) clearDraft(form.dataset.noteId);
+      else writeDraft(form.dataset.noteId, now);
+      // htmx also drops a detached form's response, the OOB row update with
+      // it: copy the row's new title/time over and move it to the top here.
+      // The row keeps its own classes -- it is no longer the open note.
+      var row = document.getElementById('note-row-' + form.dataset.noteId);
+      var fresh = new DOMParser().parseFromString(e.detail.xhr.responseText, 'text/html')
+        .querySelector('a#note-row-' + form.dataset.noteId);
+      if (row && fresh) {
+        row.replaceChild(fresh.firstElementChild, row.firstElementChild);
+        row.parentNode.prepend(row);
+      }
+    });
   });
 
   document.addEventListener('htmx:configRequest', function (evt) {

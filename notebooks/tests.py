@@ -304,6 +304,18 @@ class StaleSaveTests(TestCase):
         self.assertEqual(self.note.version, 2)
         self.assertEqual(self.note.get_content(), 'v2 text')
 
+    def test_save_refreshes_the_editor_updated_label(self):
+        Note.objects.filter(pk=self.note.pk).update(updated_at=timezone.now() - timedelta(days=3))
+        self.assertContains(self.client.get(self.detail_url, **self.HX), '3\xa0days ago')
+        resp = self.save('v2 text', 1)
+        self.assertContains(resp, '<span id="note-updated" hx-swap-oob="true" class="max-lg:hidden">Updated just now</span>', html=True)
+
+    def test_save_moves_the_row_to_the_top_of_its_notebook_list(self):
+        resp = self.save('v2 text', 1)
+        self.assertContains(resp, f'<div id="note-row-{self.note.id}" hx-swap-oob="delete"></div>', html=True)
+        self.assertContains(resp, f'hx-swap-oob="afterbegin:#notes-list-{self.notebook.id}"')
+        self.assertContains(self.client.get(self.detail_url, **self.HX), f'id="notes-list-{self.notebook.id}"')
+
     def test_save_based_on_older_version_is_409_and_does_not_write(self):
         self.save('newer text from another device', 1)
         resp = self.save('stale text from an old tab', 1)
