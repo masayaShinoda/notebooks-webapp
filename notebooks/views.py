@@ -167,7 +167,7 @@ def _notebook_detail_response(request, notebook, push_url=False):
     return render(request, 'notebooks/workspace.html', context)
 
 
-def _note_detail_response(request, notebook, note, push_url=False):
+def _note_detail_response(request, notebook, note, push_url=False, new=False):
     """Shared by note_detail (GET) and note_create on success: the editor
     for `note`, with the notes list kept in sync via an OOB swap (to update
     which row is highlighted as active) for HTMX requests.
@@ -184,6 +184,8 @@ def _note_detail_response(request, notebook, note, push_url=False):
             active_note=note, undecryptable=True,
         )
     else:
+        if new:
+            form.fields['title'].widget.attrs.update({'autofocus': True, 'x-init': '$el.select()'})
         context = _base_context(
             request, active_notebook=notebook, notes=notebook.notes.all(),
             active_note=note, note_form=form, preview_html=render_markdown(content),
@@ -225,6 +227,7 @@ def notebook_create(request):
             return _notebook_detail_response(request, notebook, push_url=True)
     else:
         form = NotebookForm()
+        form.fields['title'].widget.attrs['autofocus'] = True
     return _notebook_form_response(request, form)
 
 
@@ -279,7 +282,7 @@ def note_create(request, notebook_id):
     note = Note(notebook=notebook, title='Untitled note')
     note.set_content('')
     note.save()
-    return _note_detail_response(request, notebook, note, push_url=True)
+    return _note_detail_response(request, notebook, note, push_url=True, new=True)
 
 
 @login_required
