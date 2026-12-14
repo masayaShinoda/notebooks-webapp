@@ -14,9 +14,11 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from encryption.crypto import get_user_fernet
+
 from .forms import NotebookForm, NoteForm
 from .markdown import render_markdown
-from .models import Note, Notebook, NoteRevision
+from .models import NOTEBOOK_COLORS, Note, Notebook, NoteRevision
 
 logger = logging.getLogger(__name__)
 
@@ -114,6 +116,7 @@ def _base_context(request, active_notebook=None, notes=None, active_note=None, *
         'active_notebook': active_notebook,
         'notes': notes,
         'active_note': active_note,
+        'notebook_colors': NOTEBOOK_COLORS,
     }
     context.update(extra)
     return context
@@ -214,6 +217,46 @@ def workspace(request):
         body += render_to_string('notebooks/partials/oob_editor_pane.html', context, request=request)
         return _pane(HttpResponse(body), 'notebooks')
     return render(request, 'notebooks/workspace.html', context)
+
+
+@login_required
+def search(request):
+    if not _is_htmx(request):
+        return redirect('notebooks:workspace')
+    query = request.GET.get('q', '').strip()
+    color = request.GET.get('color', '')
+    terms = query.lower().split()
+    notes = Note.objects.filter(notebook__owner=request.user).select_related('notebook')
+    if color in dict(NOTEBOOK_COLORS):
+        notes = notes.filter(notebook__color=color)
+    elif not terms:
+        return render(request, 'notebooks/partials/search_results.html', {'query': query, 'results': None})
+
+    # Content is encrypted at rest, so it can only be searched here, after
+    # decrypting -- one key unwrap for the whole request, not one per note.
+    fernet = get_user_fernet(request.user)
+    results = []
+    for note in notes:
+        try:
+            content = fernet.decrypt(note.encrypted_content.encode()).decode() if note.encrypted_content else ''
+        except InvalidToken:
+            content = ''
+        dates = ' '.join(
+            f'{d:%Y-%m-%d %B %b %d %Y}'
+            for d in (timezone.localtime(note.created_at), timezone.localtime(note.updated_at))
+        )
+        haystack = ' '.join([note.title, note.notebook.title, dates, content]).lower()
+        if not all(term in haystack for term in terms):
+            continue
+        lower = content.lower()
+        hit = min((lower.find(term) for term in terms if term in lower), default=-1)
+        snippet = content[max(hit - 40, 0):hit + 100].replace('\n', ' ') if hit >= 0 else ''
+        results.append({'note': note, 'snippet': snippet})
+        if len(results) == 50:
+            break
+    return render(request, 'notebooks/partials/search_results.html', {
+        'query': query, 'color': color, 'results': results,
+    })
 
 
 @login_required

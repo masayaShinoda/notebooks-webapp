@@ -185,7 +185,7 @@ html {
     --type-scale-1: 1.25rem;
     --type-scale-0: 1rem;
     --type-scale--1: 0.8rem;
-    --type-scale--2: 0.6375rem;
+    --type-scale--2: 0.75rem;
 
     /* Masa type ladder metadata. Open Sans ships regular/semibold/bold only. */
     --type-weight-regular: 400;
@@ -403,6 +403,7 @@ body {
     .markdown-body h1 { font-size: var(--type-scale-2); }
     .markdown-body h2 { font-size: var(--type-scale-1); }
     .markdown-body h3 { font-size: var(--type-scale-0); }
+    .markdown-body > * { max-width: 68ch; }
     .markdown-body p { margin-bottom: 0.75em; line-height: 1.6; }
     .markdown-body ul,
     .markdown-body ol {

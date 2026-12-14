@@ -24,8 +24,8 @@ starts at the top of the screen the way a native list does.
 <form hx-post="{% url 'notebooks:note_create' active_notebook.id %}" hx-target="#editor-pane" class="lg:hidden">
   {% csrf_token %}
   <button type="submit" aria-label="New note" title="New note"
-          class="fixed z-20 right-4 bottom-[calc(env(safe-area-inset-bottom,0px)+1.25rem)] w-14 h-14 grid place-items-center rounded-full bg-secondary text-white text-scale-2 shadow-raised">
-    +
+          class="fixed z-20 right-4 bottom-[calc(env(safe-area-inset-bottom,0px)+1.25rem)] w-14 h-14 grid place-items-center rounded-full bg-secondary text-white shadow-raised">
+    <svg viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6" aria-hidden="true"><path d="M11 11V5H13V11H19V13H13V19H11V13H5V11H11Z"/></svg>
   </button>
 </form>
 

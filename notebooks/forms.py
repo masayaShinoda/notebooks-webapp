@@ -33,7 +33,7 @@ class NoteForm(forms.Form):
             # shift, and it lines up with the body text below. The base rule's
             # 2px :focus outline is kept (no `focus:outline-none`) so keyboard
             # focus is visible -- `shadow-pressed` alone is too faint in dark mode.
-            'class': 'text-scale-2 font-semibold border-none shadow-none bg-transparent rounded-lg focus:shadow-pressed max-lg:px-0',
+            'class': 'max-w-[68ch] text-scale-2 font-semibold border-none shadow-none bg-transparent rounded-lg focus:shadow-pressed max-lg:px-0',
         }),
     )
     body = forms.CharField(
@@ -41,7 +41,7 @@ class NoteForm(forms.Form):
         widget=forms.Textarea(attrs={
             'placeholder': 'Start writing in Markdown…',
             'aria-label': 'Note body (Markdown)',
-            'class': 'h-full resize-none border-none focus:shadow-pressed '
+            'class': 'h-full max-w-[68ch] leading-[1.6] resize-none border-none focus:shadow-pressed '
                      'max-lg:shadow-none max-lg:focus:shadow-none max-lg:px-0 '
                      'max-lg:focus:outline-none',
         }),

@@ -1,0 +1,22 @@
+{% if results is None %}
+<p class="px-3 py-8 text-center text-scale-neg-1 text-grey-5">Search note titles, notebooks, content and dates — e.g. <span class="text-grey-6">budget dec</span> or <span class="text-grey-6">2026-12</span>.</p>
+{% else %}
+{% for result in results %}
+<a href="{% url 'notebooks:note_detail' result.note.notebook_id result.note.id %}"
+   hx-get="{% url 'notebooks:note_detail' result.note.notebook_id result.note.id %}" hx-target="#editor-pane" hx-push-url="true"
+   data-search-result
+   class="block rounded-xl px-3 py-2.5 transition-shadow hover:shadow-convex focus-visible:shadow-pressed active:shadow-pressed">
+  <span class="flex items-baseline gap-3">
+    <span class="flex-1 min-w-0 text-scale-0 truncate">{{ result.note.title }}</span>
+    <span class="shrink-0 text-scale-neg-2 text-grey-5">{{ result.note.updated_at|date:"j M Y" }}</span>
+  </span>
+  <span class="flex items-center gap-1.5 mt-0.5 text-scale-neg-2 text-grey-5">
+    <span class="w-2 h-2 rounded-full shrink-0" style="background-color: var(--notebook-color-{{ result.note.notebook.color }})"></span>
+    <span class="truncate">{{ result.note.notebook.title }}</span>
+  </span>
+  {% if result.snippet %}<span class="block mt-1 text-scale-neg-1 text-grey-5 line-clamp-2">{{ result.snippet }}</span>{% endif %}
+</a>
+{% empty %}
+<p class="px-3 py-8 text-center text-scale-neg-1 text-grey-5">No notes match{% if query %} “{{ query }}”{% endif %}.</p>
+{% endfor %}
+{% endif %}

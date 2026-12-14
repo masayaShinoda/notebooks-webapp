@@ -1,0 +1,66 @@
+{% comment %}
+Opened by Ctrl+K / Cmd+K anywhere in the workspace, or by any button that
+dispatches `open-search` (desktop header, mobile app bar). Native <dialog>
+with showModal(): Esc, focus trapping and the backdrop come from the browser.
+Clicking a result opens the note through its own hx-get and closes the dialog.
+{% endcomment %}
+<dialog
+  x-data="{
+    open() {
+      if (this.$root.open) return;
+      this.$root.showModal();
+      this.$refs.q.select();
+    },
+    move(event, step) {
+      if (event.target !== this.$refs.q && !event.target.matches('[data-search-result]')) return;
+      event.preventDefault();
+      const items = [...this.$root.querySelectorAll('[data-search-result]')];
+      const next = items.indexOf(event.target) + step;
+      if (next < 0) this.$refs.q.focus();
+      else if (items.length) items[Math.min(next, items.length - 1)].focus();
+    },
+  }"
+  x-on:open-search.window="open()"
+  x-on:keydown.ctrl.k.window.prevent="open()"
+  x-on:keydown.meta.k.window.prevent="open()"
+  x-on:keydown.down="move($event, 1)"
+  x-on:keydown.up="move($event, -1)"
+  x-on:click="if ($event.target === $root || $event.target.closest('[data-search-result]')) $root.close()"
+  aria-label="Search notes"
+  class="m-auto mt-[12vh] w-[min(36rem,calc(100%-2rem))] max-h-[70vh] p-0 rounded-2xl border border-grey-2 bg-grey-1 text-grey-6 shadow-raised backdrop:bg-black/40 open:flex open:flex-col max-lg:mt-4 max-lg:max-h-[calc(100dvh-2rem)]"
+>
+  <form role="search" data-background
+        hx-get="{% url 'notebooks:search' %}" hx-target="#search-results" hx-trigger="input delay:250ms" hx-sync="this:replace"
+        class="shrink-0 p-4 pb-3 space-y-3 border-b border-grey-2">
+    <div class="relative">
+      <svg viewBox="0 0 24 24" fill="currentColor" class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-grey-5 pointer-events-none" aria-hidden="true"><path d="M18.031 16.6168L22.3137 20.8995L20.8995 22.3137L16.6168 18.031C15.0769 19.263 13.124 20 11 20C6.032 20 2 15.968 2 11C2 6.032 6.032 2 11 2C15.968 2 20 6.032 20 11C20 13.124 19.263 15.0769 18.031 16.6168ZM16.0247 15.8748C17.2475 14.6146 18 12.8956 18 11C18 7.1325 14.8675 4 11 4C7.1325 4 4 7.1325 4 11C4 14.8675 7.1325 18 11 18C12.8956 18 14.6146 17.2475 15.8748 16.0247L16.0247 15.8748Z"/></svg>
+      <input type="search" name="q" x-ref="q" autocomplete="off" spellcheck="false"
+             placeholder="Search notes…" aria-label="Search notes" aria-controls="search-results"
+             x-on:keydown.enter.prevent="$root.querySelector('[data-search-result]')?.click()"
+             class="w-full pl-10">
+    </div>
+    <fieldset class="flex flex-wrap items-center gap-2">
+      <legend class="sr-only">Notebook colour</legend>
+      <label class="rounded-full [&>input]:sr-only has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-interactive has-[:focus-visible]:outline-offset-2">
+        <input type="radio" name="color" value="" checked>
+        <span class="block px-3 py-1 rounded-full text-scale-neg-2 text-grey-5 shadow-convex transition-shadow hover:shadow-flat [:checked+&]:shadow-pressed [:checked+&]:text-grey-6">All</span>
+      </label>
+      {% for value, label in notebook_colors %}
+      <label title="{{ label }}" class="rounded-full [&>input]:sr-only has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-interactive has-[:focus-visible]:outline-offset-2">
+        <input type="radio" name="color" value="{{ value }}">
+        <span class="sr-only">{{ label }}</span>
+        <span class="block w-6 h-6 rounded-full shadow-convex transition hover:scale-105 [:checked~&]:shadow-pressed-secondary [:checked~&]:outline-2 [:checked~&]:outline-offset-2 [:checked~&]:outline-grey-6"
+              style="background-color: var(--notebook-color-{{ value }})"></span>
+      </label>
+      {% endfor %}
+    </fieldset>
+  </form>
+  <div id="search-results" aria-live="polite" class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 space-y-1">
+    {% include "notebooks/partials/search_results.html" with results=None %}
+  </div>
+  <p class="shrink-0 flex items-center gap-4 px-4 py-2.5 border-t border-grey-2 text-scale-neg-2 text-grey-5 max-lg:hidden [&_kbd]:mr-1.5 [&_kbd]:rounded-md [&_kbd]:px-1.5 [&_kbd]:py-0.5 [&_kbd]:font-primary [&_kbd]:shadow-pressed">
+    <span><kbd>↑↓</kbd>Move</span>
+    <span><kbd>Enter</kbd>Open</span>
+    <span><kbd>Esc</kbd>Close</span>
+  </p>
+</dialog>

@@ -6,6 +6,7 @@ app_name = 'notebooks'
 
 urlpatterns = [
     path('', views.workspace, name='workspace'),
+    path('search/', views.search, name='search'),
     path('notebooks/new/', views.notebook_create, name='notebook_create'),
     path('notebooks/<int:notebook_id>/', views.notebook_detail, name='notebook_detail'),
     path('notebooks/<int:notebook_id>/edit/', views.notebook_update, name='notebook_update'),

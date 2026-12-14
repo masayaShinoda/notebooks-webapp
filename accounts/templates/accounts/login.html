@@ -5,7 +5,14 @@
 {% block main_class %}flex-1 min-h-0 overflow-y-auto overscroll-contain grid place-items-center px-horizontal{% endblock %}
 
 {% block content %}
-<div class="w-full max-w-sm bg-grey-1 dark:bg-grey-1 rounded-4xl shadow-flat p-8">
+<div class="w-full max-w-sm">
+<p class="flex items-center justify-center gap-2 mb-8 text-scale-1 font-semibold text-primary dark:text-secondary-shade-b">
+  <svg width="28" height="28" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg" class="shrink-0" aria-hidden="true">
+    <path d="M40 48C40 48 56 48 56 48C56 39.2 48.8 32 40 32C40 32 24 32 24 32C24 40.8 31.2 48 40 48C40 48 40 48 40 48ZM77.3 0L64 0L64 64L16 64L16 16C16 16 29.3 16 29.3 16C29.3 7.2 22.1 0 13.3 0C13.3 0 0 0 0 0C0 0 0 72 0 72C0 76.4 3.6 80 8 80C8 80 72 80 72 80C76.4 80 80 76.4 80 72C80 72 80 16 80 16C80 16 93.3 16 93.3 16C93.3 7.2 86.2 0 77.3 0C77.3 0 77.3 0 77.3 0Z" fill="currentColor" transform="translate(24 24)" />
+  </svg>
+  Notebooks
+</p>
+<div class="bg-grey-1 dark:bg-grey-1 rounded-4xl shadow-flat p-8">
   <h1 class="text-scale-3 font-semibold text-primary dark:text-secondary-shade-b mb-6">Sign in</h1>
 
   {% if form.errors %}
@@ -15,11 +22,11 @@
   <form method="post" class="space-y-4">
     {% csrf_token %}
     <div>
-      <label for="{{ form.username.id_for_label }}" class="block text-scale-neg-1 font-medium text-grey-5 mb-1">Username</label>
+      <label for="{{ form.username.id_for_label }}" class="block text-scale-neg-1 font-semibold text-grey-5 mb-2">Username</label>
       {{ form.username }}
     </div>
     <div>
-      <label for="{{ form.password.id_for_label }}" class="block text-scale-neg-1 font-medium text-grey-5 mb-1">Password</label>
+      <label for="{{ form.password.id_for_label }}" class="block text-scale-neg-1 font-semibold text-grey-5 mb-2">Password</label>
       {{ form.password }}
     </div>
     <input type="hidden" name="next" value="{{ next }}">
@@ -33,5 +40,6 @@
     No account yet? <a href="{% url 'accounts:register' %}" class="text-interactive hover:underline transition-colors">Create one</a>.
   </p>
   {% endif %}
+</div>
 </div>
 {% endblock %}

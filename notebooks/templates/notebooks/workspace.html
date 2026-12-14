@@ -10,6 +10,15 @@ stack two bars. Other pages (login, register) keep the header.
 {% endcomment %}
 {% block header_extra_class %}max-lg:hidden{% endblock %}
 
+{% block header_search %}
+<button type="button" @click="$dispatch('open-search')" aria-keyshortcuts="Control+K Meta+K"
+        class="flex items-center gap-2 h-11 pl-3.5 pr-3 rounded-full text-grey-5 shadow-flat hover:shadow-convex active:shadow-pressed transition-shadow">
+  <svg viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4 shrink-0" aria-hidden="true"><path d="M18.031 16.6168L22.3137 20.8995L20.8995 22.3137L16.6168 18.031C15.0769 19.263 13.124 20 11 20C6.032 20 2 15.968 2 11C2 6.032 6.032 2 11 2C15.968 2 20 6.032 20 11C20 13.124 19.263 15.0769 18.031 16.6168ZM16.0247 15.8748C17.2475 14.6146 18 12.8956 18 11C18 7.1325 14.8675 4 11 4C7.1325 4 4 7.1325 4 11C4 14.8675 7.1325 18 11 18C12.8956 18 14.6146 17.2475 15.8748 16.0247L16.0247 15.8748Z"/></svg>
+  <span class="text-scale-neg-1">Search</span>
+  <kbd class="ml-1 rounded-md px-1.5 py-0.5 font-primary text-scale-neg-2 text-grey-4 shadow-pressed" x-text="/Mac|iP/.test(navigator.platform) ? '⌘K' : 'Ctrl K'">Ctrl K</kbd>
+</button>
+{% endblock %}
+
 {% block content %}
 {% comment %}
 x-on:pane below: the destination pane is told to us by the server via
@@ -44,7 +53,11 @@ swap -> #editor-pane, OOB -> #notes-pane) would land on the notes list.
       Notebooks
     </span>
 
-    <div class="ml-auto relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false">
+    <button type="button" @click="$dispatch('open-search')"
+            class="ml-auto w-11 h-11 rounded-full grid place-items-center text-grey-5 dark:text-grey-5" aria-label="Search notes">
+      <svg viewBox="0 0 24 24" fill="currentColor" class="w-5 h-5" aria-hidden="true"><path d="M18.031 16.6168L22.3137 20.8995L20.8995 22.3137L16.6168 18.031C15.0769 19.263 13.124 20 11 20C6.032 20 2 15.968 2 11C2 6.032 6.032 2 11 2C15.968 2 20 6.032 20 11C20 13.124 19.263 15.0769 18.031 16.6168ZM16.0247 15.8748C17.2475 14.6146 18 12.8956 18 11C18 7.1325 14.8675 4 11 4C7.1325 4 4 7.1325 4 11C4 14.8675 7.1325 18 11 18C12.8956 18 14.6146 17.2475 15.8748 16.0247L16.0247 15.8748Z"/></svg>
+    </button>
+    <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false">
       <button type="button" @click="open = !open" :aria-expanded="open" aria-haspopup="menu"
               class="w-11 h-11 rounded-full grid place-items-center text-grey-5 dark:text-grey-5" aria-label="More options">
         <svg viewBox="0 0 24 24" fill="currentColor" class="w-5 h-5" aria-hidden="true"><path d="M12 3C11.0111 3 10.2222 3.78889 10.2222 4.77778C10.2222 5.76667 11.0111 6.55556 12 6.55556C12.9889 6.55556 13.7778 5.76667 13.7778 4.77778C13.7778 3.78889 12.9889 3 12 3ZM12 17.4444C11.0111 17.4444 10.2222 18.2333 10.2222 19.2222C10.2222 20.2111 11.0111 21 12 21C12.9889 21 13.7778 20.2111 13.7778 19.2222C13.7778 18.2333 12.9889 17.4444 12 17.4444ZM12 10.2222C11.0111 10.2222 10.2222 11.0111 10.2222 12C10.2222 12.9889 11.0111 13.7778 12 13.7778C12.9889 13.7778 13.7778 12.9889 13.7778 12C13.7778 11.0111 12.9889 10.2222 12 10.2222Z"/></svg>
@@ -53,8 +66,8 @@ swap -> #editor-pane, OOB -> #notes-pane) would land on the notes list.
            class="absolute right-0 top-12 z-30 min-w-48 rounded-xl border border-grey-2 bg-grey-1 shadow-raised py-1">
         <button type="button" x-data="themeToggle" @click="toggle()" role="menuitem"
                 class="w-full flex items-center gap-3 px-4 py-3 text-scale-0 text-left">
-          <span x-show="!dark" aria-hidden="true">🌙</span>
-          <span x-show="dark" x-cloak aria-hidden="true">☀️</span>
+          <svg x-show="!dark" viewBox="0 0 24 24" fill="currentColor" class="w-5 h-5 shrink-0 text-grey-5" aria-hidden="true"><path d="M10 7C10 10.866 13.134 14 17 14C18.9584 14 20.729 13.1957 21.9995 11.8995C22 11.9328 22 11.9664 22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C12.0336 2 12.0672 2 12.1005 2.00049C10.8043 3.27098 10 5.04157 10 7ZM4 12C4 16.4183 7.58172 20 12 20C15.0583 20 17.7158 18.2839 19.062 15.7621C18.3945 15.9187 17.7035 16 17 16C12.0294 16 8 11.9706 8 7C8 6.29648 8.08133 5.60547 8.2379 4.938C5.71611 6.28423 4 8.9417 4 12Z"/></svg>
+          <svg x-show="dark" x-cloak viewBox="0 0 24 24" fill="currentColor" class="w-5 h-5 shrink-0 text-grey-5" aria-hidden="true"><path d="M12 18C8.68629 18 6 15.3137 6 12C6 8.68629 8.68629 6 12 6C15.3137 6 18 8.68629 18 12C18 15.3137 15.3137 18 12 18ZM12 16C14.2091 16 16 14.2091 16 12C16 9.79086 14.2091 8 12 8C9.79086 8 8 9.79086 8 12C8 14.2091 9.79086 16 12 16ZM11 1H13V4H11V1ZM11 20H13V23H11V20ZM3.51472 4.92893L4.92893 3.51472L7.05025 5.63604L5.63604 7.05025L3.51472 4.92893ZM16.9497 18.364L18.364 16.9497L20.4853 19.0711L19.0711 20.4853L16.9497 18.364ZM19.0711 3.51472L20.4853 4.92893L18.364 7.05025L16.9497 5.63604L19.0711 3.51472ZM5.63604 16.9497L7.05025 18.364L4.92893 20.4853L3.51472 19.0711L5.63604 16.9497ZM23 11V13H20V11H23ZM4 11V13H1V11H4Z"/></svg>
           <span x-text="dark ? 'Light mode' : 'Dark mode'"></span>
         </button>
         <form method="post" action="{% url 'accounts:logout' %}">
@@ -65,7 +78,7 @@ swap -> #editor-pane, OOB -> #notes-pane) would land on the notes list.
     </div>
   </header>
 
-  <div class="flex-1 min-h-0 px-horizontal py-4 md:py-6 overflow-hidden max-lg:px-0 max-lg:py-0 bg-linear-to-br from-grey-1 to-grey-2">
+  <div class="flex-1 min-h-0 px-horizontal py-4 md:py-6 overflow-hidden max-lg:px-0 max-lg:py-0">
     <div class="h-full max-w-[96rem] mx-auto grid grid-cols-1 lg:grid-cols-[16rem_20rem_1fr] gap-4 md:gap-6">
       {% comment %}
       Pane chrome (card, border, neumorphic shadow) is desktop-only: with a
@@ -74,7 +87,7 @@ swap -> #editor-pane, OOB -> #notes-pane) would land on the notes list.
       byte-for-byte what it was.
       {% endcomment %}
       <aside id="notebook-rail" aria-label="Notebooks" :class="mobilePane === 'notebooks' ? 'block' : 'hidden lg:block'"
-             class="min-h-0 overflow-y-auto overscroll-contain rounded-2xl bg-grey-1 dark:bg-grey-1 shadow-flat p-5 border border-grey-2 max-lg:rounded-none max-lg:shadow-none max-lg:border-0 max-lg:px-4 max-lg:py-2 max-lg:pb-[calc(env(safe-area-inset-bottom,0px)+6rem)]">
+             class="min-h-0 overflow-y-auto overscroll-contain py-5 lg:-mx-6 lg:px-6 max-lg:px-4 max-lg:py-2 max-lg:pb-[calc(env(safe-area-inset-bottom,0px)+6rem)]">
         {% include "notebooks/partials/notebook_rail.html" %}
       </aside>
       <section id="notes-pane" :class="mobilePane === 'notes' ? 'block' : 'hidden lg:block'"
@@ -106,4 +119,5 @@ swap -> #editor-pane, OOB -> #notes-pane) would land on the notes list.
     </div>
   </div>
 </div>
+{% include "notebooks/partials/search_dialog.html" %}
 {% endblock %}

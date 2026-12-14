@@ -6,11 +6,11 @@ repeat it, and the raised "+" becomes a floating action button instead.
   <h2 class="text-scale-neg-1 font-semibold text-grey-5">Notebooks</h2>
   <a href="{% url 'notebooks:notebook_create' %}"
      hx-get="{% url 'notebooks:notebook_create' %}" hx-target="#notes-pane"
-     class="w-8 h-8 grid place-items-center rounded-full text-interactive shadow-flat hover:shadow-convex active:shadow-pressed transition-shadow" title="New notebook" aria-label="New notebook">+</a>
+     class="w-8 h-8 grid place-items-center rounded-full text-interactive shadow-flat hover:shadow-convex active:shadow-pressed transition-shadow" title="New notebook" aria-label="New notebook"><svg viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4" aria-hidden="true"><path d="M11 11V5H13V11H19V13H13V19H11V13H5V11H11Z"/></svg></a>
 </div>
 <a href="{% url 'notebooks:notebook_create' %}"
    hx-get="{% url 'notebooks:notebook_create' %}" hx-target="#notes-pane"
-   class="lg:hidden fixed z-20 right-4 bottom-[calc(env(safe-area-inset-bottom,0px)+1.25rem)] w-14 h-14 grid place-items-center rounded-full bg-secondary text-white text-scale-2 shadow-raised" title="New notebook" aria-label="New notebook">+</a>
+   class="lg:hidden fixed z-20 right-4 bottom-[calc(env(safe-area-inset-bottom,0px)+1.25rem)] w-14 h-14 grid place-items-center rounded-full bg-secondary text-white shadow-raised" title="New notebook" aria-label="New notebook"><svg viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6" aria-hidden="true"><path d="M11 11V5H13V11H19V13H13V19H11V13H5V11H11Z"/></svg></a>
 <nav aria-label="Notebooks" class="space-y-1.5 max-lg:space-y-0">
   {% for notebook in notebooks %}
   <a href="{% url 'notebooks:notebook_detail' notebook.id %}"
