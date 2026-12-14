@@ -1,5 +1,5 @@
 {% if results is None %}
-<p class="px-3 py-8 text-center text-scale-neg-1 text-grey-5">Search note titles, notebooks, content and dates — e.g. <span class="text-grey-6">budget dec</span> or <span class="text-grey-6">2026-12</span>.</p>
+<p class="px-3 py-8 text-center text-scale-neg-1 text-grey-5">Search note titles, notebooks, content and dates.</p>
 {% else %}
 {% for result in results %}
 <a href="{% url 'notebooks:note_detail' result.note.notebook_id result.note.id %}"
