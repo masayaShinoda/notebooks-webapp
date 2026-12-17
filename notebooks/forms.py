@@ -41,7 +41,7 @@ class NoteForm(forms.Form):
         widget=forms.Textarea(attrs={
             'placeholder': 'Start writing in Markdown…',
             'aria-label': 'Note body (Markdown)',
-            'class': 'h-full max-w-[68ch] leading-[1.6] resize-none border-none focus:shadow-pressed '
+            'class': 'h-full leading-[1.6] resize-none border-none focus:shadow-pressed '
                      'max-lg:shadow-none max-lg:focus:shadow-none max-lg:px-0 '
                      'max-lg:focus:outline-none',
         }),
