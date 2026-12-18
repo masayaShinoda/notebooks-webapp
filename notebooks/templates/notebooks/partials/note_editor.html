@@ -2,20 +2,23 @@
 `dirty` lives on this wrapper rather than on the form because the mobile
 toolbar above the form needs to read it, and Alpine scope follows DOM ancestry.
 {% endcomment %}
-<div class="h-full flex flex-col" x-data="{ previewing: false, dirty: false }">
-  <div class="shrink-0 flex items-center justify-between mb-5 gap-2 max-lg:mb-2">
-    <p class="text-scale-neg-2 text-grey-5 min-w-0 truncate">
-      {% comment %}
-      The notes list already carries a timestamp on every row; on a phone this
-      bar is for state only knowable here (saved / unsaved / offline).
-      {% endcomment %}
-      <span id="note-updated" class="max-lg:hidden">Updated {% if active_note.updated_at|timesince|first == "0" %}just now{% else %}{{ active_note.updated_at|timesince }} ago{% endif %}</span>
+<div class="h-full flex flex-col" x-data="{ previewing: false, dirty: false, fullscreen: false }"
+     :class="fullscreen && 'fixed inset-0 z-40 bg-grey-1 p-6'"
+     @keydown.escape.window="if (!document.querySelector('dialog[open]')) fullscreen = false">
+  <div class="@container shrink-0 flex items-center justify-between mb-5 gap-2 max-lg:mb-2">
+    <button type="button" x-show="!fullscreen" @click="railCollapsed = !railCollapsed"
+            :title="railCollapsed ? 'Show side panels' : 'Hide side panels'"
+            class="max-lg:hidden shrink-0 flex items-center gap-1 py-1 text-scale-neg-1 text-grey-5 hover:text-interactive transition-colors">
+      <svg viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4" aria-hidden="true"><path d="M21 3C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3H21ZM9 5H4V19H9V5ZM20 5H11V19H20V5Z"/></svg>
+      <span class="rail-collapsed:hidden @max-md:sr-only">Collapse</span><span class="hidden rail-collapsed:inline @max-md:sr-only">Expand</span>
+    </button>
+    <p class="text-scale-neg-2 text-grey-5 min-w-0 truncate mr-auto">
       {% comment %}
       :class, not x-show: #save-status is an hx-target, and an element that is
       both silently fails to hide after a swap. The last "Saved" stamp is
       hidden while a save problem is showing: the edits since it are unsaved.
       {% endcomment %}
-      <span id="save-status" class="ml-2 text-interactive max-lg:ml-0" :class="$store.app.saveIssue && 'hidden'"></span>
+      <span id="save-status" class="text-interactive" :class="$store.app.saveIssue && 'hidden'"></span>
       <span x-show="$store.app.saveIssue" x-cloak x-transition.opacity.duration.150ms class="lg:hidden text-warning" x-text="$store.app.saveIssueShort"></span>
       <button type="button" x-show="$store.app.saveRetryable" x-cloak @click="notebooksRetrySave()"
               class="lg:hidden ml-1 -my-2 py-2 font-medium text-interactive underline">Retry</button>
@@ -29,6 +32,19 @@ toolbar above the form needs to read it, and Alpine scope follows DOM ancestry.
       {% endcomment %}
       <button type="button" @click="htmx.trigger($refs.form, 'save')"
               class="lg:hidden py-2.5 px-1 text-scale-neg-1 font-medium text-interactive transition-colors">Save</button>
+      <button type="button" @click="notebooksOpenHistory('{% url 'notebooks:note_history' active_notebook.id active_note.id %}')"
+              class="py-1 text-scale-neg-1 text-grey-5 hover:text-interactive transition-colors max-lg:py-2.5 max-lg:px-1 flex items-center justify-center max-lg:min-w-11" title="History">
+        <svg viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4 shrink-0 hidden @max-md:block" aria-hidden="true"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C7.58172 4 4 7.58172 4 12C4 16.4183 7.58172 20 12 20ZM13 12H17V14H11V7H13V12Z"/></svg>
+        <span class="@max-md:sr-only">History</span>
+      </button>
+      <form hx-post="{% url 'notebooks:note_delete' active_notebook.id active_note.id %}" hx-target="#editor-pane">
+        {% csrf_token %}
+        <button type="submit" class="py-1 text-scale-neg-1 text-grey-5 hover:text-danger transition-colors max-lg:py-2.5 max-lg:px-1 flex items-center justify-center max-lg:min-w-11" title="Delete">
+          <svg viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4 shrink-0 hidden @max-md:block" aria-hidden="true"><path d="M17 6H22V8H20V21C20 21.5523 19.5523 22 19 22H5C4.44772 22 4 21.5523 4 21V8H2V6H7V3C7 2.44772 7.44772 2 8 2H16C16.5523 2 17 2.44772 17 3V6ZM18 8H6V20H18V8ZM9 11H11V17H9V11ZM13 11H15V17H13V11ZM9 4V6H15V4H9Z"/></svg>
+          <span class="@max-md:sr-only">Delete</span>
+        </button>
+      </form>
+      <span class="w-px h-4 mx-1 bg-grey-3" aria-hidden="true"></span>
       <button type="button" @click="previewing = !previewing" :aria-pressed="previewing"
               class="flex items-center gap-1 py-1 text-scale-neg-1 text-grey-5 hover:text-interactive transition-colors max-lg:py-2.5 max-lg:px-1">
         <span x-show="!previewing" x-transition.opacity.duration.150ms class="flex items-center gap-1">
@@ -40,12 +56,17 @@ toolbar above the form needs to read it, and Alpine scope follows DOM ancestry.
           Edit
         </span>
       </button>
-      <button type="button" @click="notebooksOpenHistory('{% url 'notebooks:note_history' active_notebook.id active_note.id %}')"
-              class="py-1 text-scale-neg-1 text-grey-5 hover:text-interactive transition-colors max-lg:py-2.5 max-lg:px-1">History</button>
-      <form hx-post="{% url 'notebooks:note_delete' active_notebook.id active_note.id %}" hx-target="#editor-pane">
-        {% csrf_token %}
-        <button type="submit" class="py-1 text-scale-neg-1 text-grey-5 hover:text-danger transition-colors max-lg:py-2.5 max-lg:px-1">Delete</button>
-      </form>
+      <button type="button" @click="fullscreen = !fullscreen" :aria-pressed="fullscreen" :title="fullscreen ? 'Exit fullscreen' : 'Fullscreen'"
+              class="max-lg:hidden flex items-center gap-1 py-1 text-scale-neg-1 text-grey-5 hover:text-interactive transition-colors">
+        <span x-show="!fullscreen" class="flex items-center gap-1">
+          <svg viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4 shrink-0" aria-hidden="true"><path d="M16 3H22V9H20V5H16V3ZM2 3H8V5H4V9H2V3ZM20 19V15H22V21H16V19H20ZM4 19H8V21H2V15H4V19Z"/></svg>
+          <span class="@max-xl:sr-only">Fullscreen</span>
+        </span>
+        <span x-show="fullscreen" x-cloak class="flex items-center gap-1">
+          <svg viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4 shrink-0" aria-hidden="true"><path d="M18 7H22V9H16V3H18V7ZM8 9H2V7H6V3H8V9ZM18 17V21H16V15H22V17H18ZM8 15V21H6V17H2V15H8Z"/></svg>
+          <span class="@max-xl:sr-only">Exit fullscreen</span>
+        </span>
+      </button>
     </div>
   </div>
 
@@ -109,6 +130,7 @@ toolbar above the form needs to read it, and Alpine scope follows DOM ancestry.
       <button type="button" x-show="$store.app.saveRetryable" x-cloak @click="notebooksRetrySave()"
               class="text-scale-neg-1 font-medium text-interactive underline">Retry now</button>
       <span x-show="!$store.app.saveIssue && !$store.app.saveError && dirty" x-cloak x-transition.opacity.duration.150ms class="text-scale-neg-1 text-grey-5">Unsaved changes</span>
+      <span class="ml-auto text-scale-neg-1 text-grey-5"><span id="note-updated" class="max-lg:hidden">Updated {% if active_note.updated_at|timesince|first == "0" %}just now{% else %}{{ active_note.updated_at|timesince }} ago{% endif %}</span></span>
     </div>
   </form>
 </div>

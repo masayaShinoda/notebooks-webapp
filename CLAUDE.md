@@ -27,11 +27,11 @@ uv run manage.py test notebooks                        # one app
 uv run manage.py test encryption.tests.EncryptionRoundTripTests.test_wrong_kek_raises_invalid_token   # single test
 ```
 
-Tailwind CSS: v4, CSS-first config (no `tailwind.config.js`, no npm/node_modules anywhere in the repo). Built with a vendored standalone Tailwind CLI binary at repo root (`./tailwindcss`, gitignored — download from the tailwindcss GitHub releases per the comment in `.gitignore`):
+Tailwind CSS: v4, CSS-first config (no `tailwind.config.js`, no npm/node_modules). Built with the standalone Tailwind CLI, installed globally and called as `tailwindcss` from PATH (macOS: `brew install tailwindcss`; Linux: standalone binary in `~/.local/bin`). No binary lives in the repo.
 
 ```bash
-./tailwindcss -i theme/static_src/app.css -o static/css/app.css --watch   # while developing
-./tailwindcss -i theme/static_src/app.css -o static/css/app.css --minify  # the build that gets committed
+tailwindcss -i theme/static_src/app.css -o static/css/app.css --watch
+tailwindcss -i theme/static_src/app.css -o static/css/app.css --minify  # committed build
 ```
 
 Source is `theme/static_src/app.css` (Tailwind `@theme` tokens, custom design system, hand-copied Pygments `codehilite` CSS for both light/dark — done by hand to avoid a Node dependency). Compiled `static/css/app.css` **is committed** (`--minify`), so deploys need neither Node nor the Tailwind binary — rebuild and commit it in the same change as any template edit that introduces new utility classes, or the deployed site renders without them. `theme/` is a static-source folder only, not a registered Django app.

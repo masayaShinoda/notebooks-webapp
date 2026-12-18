@@ -17,6 +17,7 @@
       var stored = localStorage.getItem('theme');
       var dark = stored ? stored === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
       document.documentElement.classList.toggle('dark', dark);
+      document.documentElement.classList.toggle('rail-collapsed', localStorage.getItem('railCollapsed') === '1');
       document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#212429' : '#f8f9fa');
     })();
   </script>

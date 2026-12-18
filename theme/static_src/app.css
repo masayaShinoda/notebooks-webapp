@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 
 @custom-variant dark (&:where(.dark, .dark *));
+@custom-variant rail-collapsed (.rail-collapsed &);
 
 /* Self-hosted Open Sans (SIL OFL 1.1) -- the --type-font-primary stack names
    'Open Sans' first but nothing shipped the face, so it silently fell back to
