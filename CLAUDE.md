@@ -1,7 +1,3 @@
-# CLAUDE.md
-
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
-
 ## Project overview
 
 A self-hosted, encrypted Markdown notebook app: Django backend, HTMX-driven server-rendered UI, Alpine.js for client-side state, Tailwind CSS v4 for styling. Note content is stored encrypted at rest using a per-user envelope encryption scheme (see Architecture below). This is early-stage — only `README.md` is committed so far; everything else in the tree is untracked.
